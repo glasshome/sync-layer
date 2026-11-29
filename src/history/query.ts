@@ -2,6 +2,7 @@ import { produce } from "solid-js/store";
 import { setLocalState } from "../core/store";
 import type { EntityId } from "../core/types";
 import { fetchEntityHistory } from "./fetch";
+import { boundedHistory, historyStateToTimeline } from "./points";
 import type { EntityHistoryData, EntityHistoryQueryOptions } from "./types";
 
 // ============================================
@@ -26,7 +27,16 @@ export async function trackEntityHistory(
 ): Promise<EntityHistoryData> {
   trackedEntities.set(entityId, (trackedEntities.get(entityId) ?? 0) + 1);
 
-  const historyData = await fetchEntityHistory(entityId, options);
+  const fetched = await fetchEntityHistory(entityId, options);
+  const entityHistory = boundedHistory(
+    fetched.entityHistory,
+    options.startTime.getTime() / 1000,
+    options.endTime && options.endTime.getTime() / 1000,
+  );
+  const historyData =
+    entityHistory === fetched.entityHistory
+      ? fetched
+      : { ...fetched, entityHistory, timeline: entityHistory.map(historyStateToTimeline) };
 
   setLocalState(
     "history",

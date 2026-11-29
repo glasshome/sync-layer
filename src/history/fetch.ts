@@ -10,6 +10,7 @@ import { demoTimeMap } from "../demo/demo-provider";
 import { isEnergyEntity, synthesizeEnergyHistory } from "../demo/energy-sim";
 import { demoHistory } from "../demo/sim/history";
 import { entityIdHistoryNeedsAttributes } from "./constants";
+import { historyStateToTimeline } from "./points";
 import type {
   EntityHistoryData,
   EntityHistoryQueryOptions,
@@ -114,7 +115,7 @@ export async function fetchEntityHistory(
     includeStartTimeState = true,
     significantChangesOnly = true,
     minimalResponse = false,
-    noAttributes = false,
+    noAttributes,
   } = options;
 
   try {
@@ -129,14 +130,10 @@ export async function fetchEntityHistory(
     });
 
     const entityHistory = historyData[entityId] ?? [];
+    // Asked without attributes, Home Assistant may leave the field out.
+    for (const point of entityHistory) point.a ??= {};
 
-    const timeline: TimelineState[] = entityHistory.map((s) => ({
-      timestamp: s.lu,
-      state: s.s,
-      attributes: s.a,
-      lastChanged: s.lc,
-      lastUpdated: s.lu,
-    }));
+    const timeline: TimelineState[] = entityHistory.map(historyStateToTimeline);
 
     return {
       entityId,
@@ -156,17 +153,4 @@ export async function fetchEntityHistory(
       lastFetched: null,
     };
   }
-}
-
-/**
- * Convert compressed history state to timeline state
- */
-export function historyStateToTimeline(s: EntityHistoryState): TimelineState {
-  return {
-    timestamp: s.lu,
-    state: s.s,
-    attributes: s.a,
-    lastChanged: s.lc,
-    lastUpdated: s.lu,
-  };
 }
