@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.12.14](https://github.com/glasshome/sync-layer/compare/v0.12.13...v0.12.14) (2026-11-29)
+
+
+### Bug Fixes
+
+* **history:** a tracked history is bounded and plain ([b993e3c](https://github.com/glasshome/sync-layer/commit/b993e3c07f9ad3a41f8c1eed763ef461a588c464))
+* **history:** a tracked history is bounded and plain ([0ccc62e](https://github.com/glasshome/sync-layer/commit/0ccc62e506ec8e25bbd3777a7537064a4b52a7b2))
+
 ## [0.12.13](https://github.com/glasshome/sync-layer/compare/v0.12.12...v0.12.13) (2026-11-24)
 
 
