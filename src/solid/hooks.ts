@@ -278,13 +278,25 @@ export function useArea(areaId: Accessor<string> | string): Accessor<AreaView | 
  * Get reactive entity history data.
  *
  * History data is populated into the store via subscriptions;
- * this hook simply reads it reactively.
+ * this hook reads it reactively and hands out plain arrays.
  */
 export function useEntityHistory(
   entityId: Accessor<string> | string,
 ): Accessor<EntityHistoryData | undefined> {
   const getId = typeof entityId === "function" ? entityId : () => entityId;
-  return createMemo(() => state.history[getId()]);
+  return createMemo(() => {
+    const held = state.history[getId()];
+    return (
+      held && {
+        entityId: held.entityId,
+        timeline: held.timeline,
+        entityHistory: held.entityHistory,
+        loading: held.loading,
+        error: held.error,
+        lastFetched: held.lastFetched,
+      }
+    );
+  });
 }
 
 /**

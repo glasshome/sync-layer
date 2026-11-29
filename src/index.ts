@@ -152,8 +152,13 @@ export {
   LINE_ATTRIBUTES_TO_KEEP,
   NEED_ATTRIBUTE_DOMAINS,
 } from "./history/constants";
-export { fetchEntityHistory, fetchHistory, historyStateToTimeline } from "./history/fetch";
-export { appendHistoryPoint, bulkAppendHistoryPoints, MAX_HISTORY_POINTS } from "./history/points";
+export { fetchEntityHistory, fetchHistory } from "./history/fetch";
+export {
+  appendHistoryPoint,
+  bulkAppendHistoryPoints,
+  historyStateToTimeline,
+  MAX_HISTORY_POINTS,
+} from "./history/points";
 export type { HistoryPoint } from "./history/points";
 export { isHistoryTracked, trackEntityHistory, untrackEntityHistory } from "./history/query";
 export { fetchStatisticsDuringPeriod, normalizeStatisticTime } from "./history/statistics";
