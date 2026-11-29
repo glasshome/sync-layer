@@ -15,6 +15,7 @@ import { privilegedConn } from "../core/privileged-conn";
 import type { HassConfig, HassUnitSystem } from "@glasshome/ha-types";
 import type { Accessor, Resource } from "solid-js";
 import { createEffect, createMemo, createResource, mapArray, onCleanup } from "solid-js";
+import { unwrap } from "solid-js/store";
 import type {
   AreaView,
   CameraStreamData,
@@ -275,13 +276,26 @@ export function useArea(areaId: Accessor<string> | string): Accessor<AreaView | 
  * Get reactive entity history data.
  *
  * History data is populated into the store via subscriptions;
- * this hook simply reads it reactively.
+ * this hook reads it reactively and hands out plain arrays.
  */
 export function useEntityHistory(
   entityId: Accessor<string> | string,
 ): Accessor<EntityHistoryData | undefined> {
   const getId = typeof entityId === "function" ? entityId : () => entityId;
-  return createMemo(() => state.history[getId()]);
+  // Read through the store each field is tracked; the arrays go out plain, so a reader never walks them through it.
+  return createMemo(() => {
+    const held = state.history[getId()];
+    return (
+      held && {
+        entityId: held.entityId,
+        timeline: unwrap(held.timeline),
+        entityHistory: unwrap(held.entityHistory),
+        loading: held.loading,
+        error: held.error,
+        lastFetched: held.lastFetched,
+      }
+    );
+  });
 }
 
 /**
