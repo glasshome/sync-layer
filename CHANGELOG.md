@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/glasshome/sync-layer/compare/v0.12.14...v0.13.0) (2026-12-01)
+
+
+### Features
+
+* entity views carry the registry translation key ([b6338fa](https://github.com/glasshome/sync-layer/commit/b6338fa25e7b993df29770031ea43182d2f6d35e))
+
 ## [0.12.14](https://github.com/glasshome/sync-layer/compare/v0.12.13...v0.12.14) (2026-11-29)
 
 
