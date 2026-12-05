@@ -3,7 +3,7 @@
 // control of the home, or write access to the shared store.
 //
 // The host serves "@glasshome/sync-layer" and "/solid" to every widget bundle
-// through its import map (HOST_PROVIDED_MODULES), so this entry is an
+// through its import map (BY_MAJOR in widget-contract), so this entry is an
 // access-control surface even though it does not look like one. Anything
 // exported here is callable by untrusted widget code.
 //
