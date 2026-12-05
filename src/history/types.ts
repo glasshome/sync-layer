@@ -31,6 +31,7 @@ export interface EntityHistoryState {
   /** State value (compressed format from HA) */
   s: string;
   /** Attributes */
+  // major: L-C-048
   // oxlint-disable-next-line typescript/no-explicit-any -- public signature; tighten in 2.0
   a: Record<string, any>;
   /** Last changed timestamp (Unix timestamp in seconds, optional; if set, also applies to lu) */
@@ -49,6 +50,7 @@ export interface TimelineState {
   /** State value */
   state: string;
   /** Attributes */
+  // major: L-C-048
   // oxlint-disable-next-line typescript/no-explicit-any -- public signature; tighten in 2.0
   attributes?: Record<string, any>;
   /** Last changed timestamp */

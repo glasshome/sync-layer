@@ -63,6 +63,7 @@ function messageOf(error: unknown): string {
  */
 export async function turnOn(
   entityId: EntityId | EntityId[],
+  // major: L-C-052
   // oxlint-disable-next-line typescript/no-explicit-any -- public signature; tighten in 2.0
   serviceData: Record<string, any> = {},
 ): Promise<void> {
@@ -83,6 +84,7 @@ export async function turnOn(
  */
 export async function turnOff(
   entityId: EntityId | EntityId[],
+  // major: L-C-052
   // oxlint-disable-next-line typescript/no-explicit-any -- public signature; tighten in 2.0
   serviceData: Record<string, any> = {},
 ): Promise<void> {
@@ -103,6 +105,7 @@ export async function turnOff(
  */
 export async function toggle(
   entityId: EntityId | EntityId[],
+  // major: L-C-052
   // oxlint-disable-next-line typescript/no-explicit-any -- public signature; tighten in 2.0
   serviceData: Record<string, any> = {},
 ): Promise<void> {
@@ -125,6 +128,7 @@ export async function toggle(
 /**
  * Update entity registry entry
  */
+// major: L-C-050
 // oxlint-disable-next-line typescript/no-explicit-any -- public signature; tighten in 2.0
 export async function updateEntity(entityId: EntityId, updates: EntityUpdateFields): Promise<any> {
   const connection = privilegedConn();
@@ -203,6 +207,7 @@ export async function batchServiceCalls(
  */
 export async function batchEntityUpdates(
   updates: Array<{ entityId: EntityId; updates: EntityUpdateFields }>,
+  // major: L-C-050
   // oxlint-disable-next-line typescript/no-explicit-any -- public signature; tighten in 2.0
 ): Promise<any[]> {
   return Promise.all(updates.map((u) => updateEntity(u.entityId, u.updates)));

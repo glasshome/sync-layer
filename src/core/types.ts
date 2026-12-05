@@ -65,6 +65,7 @@ export interface HassEntity {
   /** Current state value (e.g., "on", "off", "23.5") */
   state: string;
   /** Entity attributes (brightness, temperature, etc.) */
+  // major: L-C-049
   // oxlint-disable-next-line typescript/no-explicit-any -- public signature; tighten in 2.0
   attributes: Record<string, any>;
   /** ISO 8601 timestamp of last state change */
@@ -223,6 +224,7 @@ export interface EntityView {
    * Use those fields instead of reaching into `attributes`.
    */
   attributes: Omit<
+    // major: L-C-048
     // oxlint-disable-next-line typescript/no-explicit-any -- public signature; tighten in 2.0
     Record<string, any>,
     "device_class" | "unit_of_measurement" | "friendly_name" | "icon"
