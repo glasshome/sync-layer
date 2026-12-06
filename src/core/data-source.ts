@@ -65,15 +65,29 @@ export function dataSource(): DataSource {
   return current;
 }
 
+const clockListeners = new Set<() => void>();
+
+/** Calls `listener` whenever installing or removing a layer changes the clock in effect. */
+export function onClockChange(listener: () => void): () => void {
+  clockListeners.add(listener);
+  return () => void clockListeners.delete(listener);
+}
+
+function rebuild() {
+  const before = current.clock;
+  current = Object.assign({}, none, ...layers);
+  if (current.clock !== before) for (const listener of [...clockListeners]) listener();
+}
+
 /** Lays `source` over the ones in place; the returned function removes this layer alone, in any order. */
 export function installDataSource(source: Partial<DataSource>): () => void {
   const layer = { ...source };
   layers.push(layer);
-  current = Object.assign({}, none, ...layers);
+  rebuild();
   return () => {
     const at = layers.indexOf(layer);
     if (at === -1) return;
     layers.splice(at, 1);
-    current = Object.assign({}, none, ...layers);
+    rebuild();
   };
 }

@@ -185,6 +185,63 @@ describe("useHome", () => {
     expect(clock.pending()).toBe(0);
   });
 
+  test("a first read long after the home was made sees the clock now", async () => {
+    const facts = home();
+    expect(facts().daylight).toEqual({ phase: "night" });
+    clock.setNow(new Date(2026, 5, 16, 10, 0).getTime());
+    expect(watchDaylight(facts)()?.phase).toBe("day");
+  });
+
+  test("a clock installed while a reader holds the tick takes the interval over", async () => {
+    watchDaylight(home());
+    const other = createManualClock(new Date(2026, 5, 15, 10, 0).getTime());
+    const remove = installDataSource({ clock: other });
+    flush();
+    expect(clock.pending()).toBe(0);
+    expect(other.pending()).toBe(1);
+    remove();
+    flush();
+    expect(other.pending()).toBe(0);
+    expect(clock.pending()).toBe(1);
+  });
+
+  test("readers coming and going leave no timer behind", async () => {
+    const facts = home();
+    for (let i = 0; i < 40; i++) {
+      const dispose = createRoot((stop) => {
+        createRenderEffect(
+          () => facts().daylight,
+          () => {},
+        );
+        return stop;
+      });
+      flush();
+      if (i % 2 === 0) dispose();
+      else {
+        expect(clock.pending()).toBe(1);
+        dispose();
+      }
+    }
+    await Promise.resolve();
+    expect(clock.pending()).toBe(0);
+  });
+
+  test("a partial unit system keeps the default for what is missing", () => {
+    seed({ config: { unit_system: { temperature: "°F" } } });
+    expect(home()().units).toEqual({ ...HOME_DEFAULTS.units, temperature: "°F" });
+  });
+
+  test("the clock phase reads the hour in the home's zone", () => {
+    seed({ config: { time_zone: "Asia/Tokyo" } });
+    expect(watchDaylight(home())()).toEqual({ phase: "day" });
+  });
+
+  test("time of an unparseable value reads the clock's now", () => {
+    const facts = home();
+    expect(facts().time("not a date")).toEqual(facts().time(clock.now()));
+    expect(facts().time(Number.NaN).year).toBe(2026);
+  });
+
   test("areas and area(id) read one list", () => {
     seed({ areas: { porch: areaRow("porch", "Porch") } });
     const facts = home();

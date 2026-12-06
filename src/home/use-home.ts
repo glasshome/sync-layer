@@ -51,16 +51,8 @@ export function useHome(): Accessor<HomeFacts> {
     () => true,
     () => registerEntity(SUN),
   );
-  const holding = new Set<object>();
   const holdWhileRead = () => {
-    const owner = getOwner();
-    if (!owner || holding.has(owner)) return;
-    holding.add(owner);
-    const release = holdMinuteTick();
-    onCleanup(() => {
-      holding.delete(owner);
-      release();
-    });
+    if (getOwner()) onCleanup(holdMinuteTick());
   };
   const daylight = createMemo<Daylight>(
     () => {
@@ -68,6 +60,7 @@ export function useHome(): Accessor<HomeFacts> {
       return daylightFrom(
         homeAssistantAdapter.sunReading(state.entities[SUN]),
         new Date(dataSource().clock.now()),
+        timeZone(),
       );
     },
     { equals: (a, b) => a.phase === b.phase && a.progress === b.progress },
@@ -97,7 +90,11 @@ export function useHome(): Accessor<HomeFacts> {
       return areas();
     },
     area: (id) => areas().find((area) => area.id === id),
-    time: (value, zone) => zonedTime(new Date(value), usableZone(zone) ?? timeZone()),
+    time: (value, zone) => {
+      const moment = new Date(value);
+      const at = Number.isNaN(moment.getTime()) ? dataSource().clock.now() : moment;
+      return zonedTime(at, usableZone(zone) ?? timeZone());
+    },
   };
   return () => facts;
 }

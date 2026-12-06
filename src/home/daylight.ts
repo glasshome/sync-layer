@@ -1,6 +1,7 @@
 import type { Clock, TimerHandle } from "@glasshome/widget-contract/clock";
 import { createSignal } from "solid-js";
-import { dataSource } from "../core/data-source";
+import { zonedTime } from "./zoned-time";
+import { dataSource, onClockChange } from "../core/data-source";
 
 export type DaylightPhase = "day" | "dusk" | "night" | "dawn";
 
@@ -39,14 +40,14 @@ function sunPhase(sun: SunReading): DaylightPhase {
   return sun.rising ? "dawn" : "dusk";
 }
 
-function clockPhase(now: Date): DaylightPhase {
-  const hour = now.getHours();
+function clockPhase(now: Date, timeZone: string | undefined): DaylightPhase {
+  const hour = zonedTime(now, timeZone).hour;
   return hour >= NIGHT_FROM_HOUR || hour < DAY_FROM_HOUR ? "night" : "day";
 }
 
-export function daylightFrom(sun: SunReading | undefined, now: Date): Daylight {
+export function daylightFrom(sun: SunReading | undefined, now: Date, timeZone?: string): Daylight {
   if (!sun || (sun.state !== "above_horizon" && sun.state !== "below_horizon")) {
-    return { phase: clockPhase(now) };
+    return { phase: clockPhase(now, timeZone) };
   }
   const phase = sunPhase(sun);
   const progress = progressFrom(sun, now);
@@ -54,23 +55,35 @@ export function daylightFrom(sun: SunReading | undefined, now: Date): Daylight {
 }
 
 // oxlint-disable-next-line solid/ssr-module-state -- one shared minute timer, no request data
-const [minute, setMinute] = createSignal(0);
+const [minute, setMinute] = createSignal(0, { ownedWrite: true });
 let holders = 0;
-let ticking: { clock: Clock; handle: TimerHandle } | undefined;
+let ticking: { clock: Clock; handle: TimerHandle; unwatch: () => void } | undefined;
 
 function stopTicking() {
-  if (ticking) ticking.clock.clearInterval(ticking.handle);
+  if (!ticking) return;
+  ticking.clock.clearInterval(ticking.handle);
+  ticking.unwatch();
   ticking = undefined;
+}
+
+function startTicking() {
+  const clock = dataSource().clock;
+  ticking = {
+    clock,
+    handle: clock.setInterval(() => setMinute((n) => n + 1), MINUTE_MS),
+    unwatch: onClockChange(() => {
+      stopTicking();
+      if (holders > 0) startTicking();
+    }),
+  };
+  // The memo may hold a reading from before anyone held the tick.
+  setMinute((n) => n + 1);
 }
 
 /** Subscribes to the shared minute tick; the interval runs while any holder remains. */
 export function holdMinuteTick(): () => void {
-  const clock = dataSource().clock;
   holders++;
-  if (ticking && ticking.clock !== clock) stopTicking();
-  if (!ticking) {
-    ticking = { clock, handle: clock.setInterval(() => setMinute(clock.now()), MINUTE_MS) };
-  }
+  if (!ticking) startTicking();
   return () => {
     holders--;
     // A reader that reruns on the tick releases and holds again in one turn; the check waits for it.
