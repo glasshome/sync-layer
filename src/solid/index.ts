@@ -32,6 +32,10 @@ export {
   useTurnOn,
   useUnitSystem,
 } from "./hooks";
+export { useHome } from "../home/use-home";
+export type { HomeFacts } from "../home/use-home";
+export type { Daylight, DaylightPhase } from "../home/daylight";
+export type { ZonedTime } from "../home/zoned-time";
 export { useHistory } from "./history-hook";
 export type { StatisticsResource } from "./hooks";
 export type { HistoryEvery, HistoryView, HistoryWindow, TimelinePoint } from "./history-hook";

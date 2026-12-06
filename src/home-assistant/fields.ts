@@ -2,6 +2,7 @@ import type { EntityRegistryEntry } from "@glasshome/ha-types";
 import type { Kind } from "@glasshome/widget-contract";
 import type { AreaId, EntityView, HassEntity, RawEntityView } from "../core/types";
 import { extractDomain } from "../core/types";
+import type { SunReading } from "../home/daylight";
 
 function resolveIcon(
   entity: HassEntity,
@@ -100,4 +101,17 @@ const STATE_ATTRIBUTES: { readonly [K in Kind]?: { readonly [F in StateField]?: 
 /** The attribute whose words `translateState` reads for a field; none where the field is the state itself. */
 export function stateAttribute(kind: Kind, field: StateField): string | undefined {
   return STATE_ATTRIBUTES[kind]?.[field];
+}
+
+/** The sun entity's row in the words `daylightFrom` reads; undefined without a row. */
+export function sunReading(row: HassEntity | undefined): SunReading | undefined {
+  if (!row) return undefined;
+  const attributes = row.attributes ?? {};
+  return {
+    state: row.state,
+    elevation: typeof attributes.elevation === "number" ? attributes.elevation : undefined,
+    rising: typeof attributes.rising === "boolean" ? attributes.rising : undefined,
+    nextRising: typeof attributes.next_rising === "string" ? attributes.next_rising : undefined,
+    nextSetting: typeof attributes.next_setting === "string" ? attributes.next_setting : undefined,
+  };
 }

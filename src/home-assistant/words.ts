@@ -106,4 +106,6 @@ export const HA_WORDS: readonly string[] = Object.freeze([
   "percentage_step",
   "min_color_temp_kelvin",
   "max_color_temp_kelvin",
+  "next_rising",
+  "next_setting",
 ]);

@@ -1,0 +1,80 @@
+import type { Clock, TimerHandle } from "@glasshome/widget-contract/clock";
+import { createSignal } from "solid-js";
+import { dataSource } from "../core/data-source";
+
+export type DaylightPhase = "day" | "dusk" | "night" | "dawn";
+
+/** `progress` runs 0..1 through the day (sunrise to sunset) while the sun is up, else through the night; absent without the sun's rising and setting times. */
+export type Daylight = { phase: DaylightPhase; progress?: number };
+
+export type SunReading = {
+  state: string;
+  elevation?: number;
+  rising?: boolean;
+  nextRising?: string;
+  nextSetting?: string;
+};
+
+const CIVIL_TWILIGHT = -6;
+const DAY_MS = 86_400_000;
+const NIGHT_FROM_HOUR = 20;
+const DAY_FROM_HOUR = 7;
+const MINUTE_MS = 60_000;
+
+// The sun publishes only the next events, so the last one is taken a day earlier.
+function progressFrom(sun: SunReading, now: Date): number | undefined {
+  const rise = sun.nextRising ? Date.parse(sun.nextRising) : Number.NaN;
+  const set = sun.nextSetting ? Date.parse(sun.nextSetting) : Number.NaN;
+  if (!Number.isFinite(rise) || !Number.isFinite(set)) return undefined;
+  const [from, to] = sun.state === "above_horizon" ? [rise - DAY_MS, set] : [set - DAY_MS, rise];
+  const span = to - from;
+  if (span <= 0) return undefined;
+  return Math.min(1, Math.max(0, (now.getTime() - from) / span));
+}
+
+export function daylightFrom(sun: SunReading | undefined, now: Date): Daylight {
+  if (sun && (sun.state === "above_horizon" || sun.state === "below_horizon")) {
+    const elevation = sun.elevation;
+    const phase: DaylightPhase =
+      sun.state === "above_horizon"
+        ? "day"
+        : elevation !== undefined && elevation > CIVIL_TWILIGHT
+          ? sun.rising
+            ? "dawn"
+            : "dusk"
+          : "night";
+    const progress = progressFrom(sun, now);
+    return progress === undefined ? { phase } : { phase, progress };
+  }
+  const hour = now.getHours();
+  return { phase: hour >= NIGHT_FROM_HOUR || hour < DAY_FROM_HOUR ? "night" : "day" };
+}
+
+// oxlint-disable-next-line solid/ssr-module-state -- one shared minute timer, no request data
+const [minute, setMinute] = createSignal(0);
+let holders = 0;
+let ticking: { clock: Clock; handle: TimerHandle } | undefined;
+
+function stopTicking() {
+  if (ticking) ticking.clock.clearInterval(ticking.handle);
+  ticking = undefined;
+}
+
+/** Subscribes to the shared minute tick; the interval runs while any holder remains. */
+export function holdMinuteTick(): () => void {
+  const clock = dataSource().clock;
+  holders++;
+  if (ticking && ticking.clock !== clock) stopTicking();
+  if (!ticking) {
+    ticking = { clock, handle: clock.setInterval(() => setMinute(clock.now()), MINUTE_MS) };
+  }
+  return () => {
+    holders--;
+    if (holders === 0) stopTicking();
+  };
+}
+
+/** Reading it tracks the minute tick. */
+export function minuteTick(): number {
+  return minute();
+}

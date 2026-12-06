@@ -9,7 +9,9 @@ import type { EntityCommandRpc } from "../commands/types";
 import type { EntityView, RawEntityView } from "../core/types";
 import type { ServiceCallShape } from "../worker/enforcement";
 import { lowerCommand, UNSUPPORTED } from "./commands";
-import { toEntityView } from "./fields";
+import type { HassEntity } from "../core/types";
+import type { SunReading } from "../home/daylight";
+import { sunReading, toEntityView } from "./fields";
 
 export { stateAttribute } from "./fields";
 
@@ -31,11 +33,13 @@ export const homeAssistantAdapter: {
   readState(state: string): { state: string | null; reach: Reach };
   toEntityView(raw: RawEntityView): EntityView;
   lowerCommand(rpc: EntityCommandRpc): readonly ServiceCallShape[] | typeof UNSUPPORTED;
+  sunReading(row: HassEntity | undefined): SunReading | undefined;
   commandDeadlineMs: number;
 } = Object.freeze({
   kindOf,
   readState,
   toEntityView,
   lowerCommand: (rpc: EntityCommandRpc) => lowerCommand(rpc, kindOf),
+  sunReading,
   commandDeadlineMs: 5_000,
 });
