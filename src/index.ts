@@ -184,13 +184,6 @@ export type {
 } from "./weather/types";
 
 // ============================================
-// DEMO MODE
-// ============================================
-
-export { isDemoMode } from "./demo/demo-provider";
-export type { DemoClockOption, DemoHouseOptions } from "./demo/demo-provider";
-
-// ============================================
 // VERSION
 // ============================================
 

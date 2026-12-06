@@ -6,7 +6,7 @@ export default defineConfig({
     host: "src/host.ts",
     "solid/index": "src/solid/index.ts",
     "worker/worker-main": "src/worker/worker-main.ts",
-    "demo/ids": "src/demo/ids.ts",
+    "demo/index": "src/demo/index.ts",
   },
   format: ["esm"],
   dts: true,

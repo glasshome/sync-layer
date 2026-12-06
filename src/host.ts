@@ -4,7 +4,6 @@ export {
   detachBridgeFromStore,
   reloadAfterBridgeReconnect,
 } from "./connection/bridged";
-export { loadDemoHouse, resetDemo, unloadDemoData } from "./demo/demo-provider";
 export { disconnect } from "./connection/manager";
 export { registerEntity } from "./connection/subscription-manager";
 export { state } from "./core/store";

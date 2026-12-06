@@ -30,3 +30,16 @@ test("the root carries no host lifecycle", async () => {
   ])
     expect(root).not.toHaveProperty(name);
 });
+
+test("demo lives on ./demo only", async () => {
+  const demo = await import("./demo/index");
+  for (const name of [
+    "loadDemoHouse",
+    "resetDemo",
+    "unloadDemoData",
+    "isDemoMode",
+    "DEMO_ENTITY_IDS",
+  ])
+    expect(demo).toHaveProperty(name);
+  expect(await import("./index")).not.toHaveProperty("isDemoMode");
+});
