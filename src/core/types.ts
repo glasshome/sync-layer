@@ -377,26 +377,6 @@ export type ConnectionState =
 // UTILITY TYPES
 // ============================================
 
-/**
- * Unsubscribe function returned by subscriptions
- */
-export type UnsubscribeFunc = () => void;
-
-/**
- * Generic callback type
- */
-export type Callback<T> = (data: T) => void;
-
-/**
- * Predicate function for filtering
- */
-export type PredicateFunc<T> = (item: T) => boolean;
-
-/**
- * Mapping function for transformations
- */
-export type MapFunc<T, R> = (item: T) => R;
-
 // ============================================
 // TYPE GUARDS
 // ============================================

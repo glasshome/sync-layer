@@ -12,10 +12,7 @@ import type { CameraStream, CameraStreamData, StreamFormat, StreamQueryOptions }
 /**
  * Fetch stream for a camera entity.
  */
-export function fetchStream(
-  entityId: EntityId,
-  format: StreamFormat = "hls",
-): Promise<string | null> {
+function fetchStream(entityId: EntityId, format: StreamFormat = "hls"): Promise<string | null> {
   return dataSource().stream(entityId, format);
 }
 

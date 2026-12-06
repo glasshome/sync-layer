@@ -48,21 +48,6 @@
       "what": "`HassEntity.attributes` is `any`, \"tighten in 2.0\""
     },
     {
-      "id": "L-C-050",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "`updateEntity` returns `Promise<any>`, `batchEntityUpdates` `Promise<any[]>`, \"tighten in 2.0\""
-    },
-    {
-      "id": "L-C-051",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "`subscribeEvents` takes `HAEvent<any>`, `addEventListener` `message: any`, \"tighten in 2.0\""
-    },
-    {
-      "id": "L-C-052",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "`turnOn`, `turnOff`, `toggle` take `serviceData: Record<string, any>`, \"tighten in 2.0\""
-    },
-    {
       "id": "L-C-053",
       "targets": ["sync-layer@1.0.0"],
       "what": "entity types \"should be moved to @glasshome/ha-types\""

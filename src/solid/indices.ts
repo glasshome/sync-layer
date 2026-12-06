@@ -74,6 +74,3 @@ export const byFloor: Accessor<EntityIdsBy> = sharedIndex(groupByFloor);
 
 /** Entity IDs grouped by label */
 export const byLabel: Accessor<EntityIdsBy> = sharedIndex(groupByLabel);
-
-/** All entity IDs currently in the store */
-export const allEntityIds: Accessor<string[]> = () => Object.keys(state.entities);

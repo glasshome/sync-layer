@@ -86,14 +86,7 @@ const membershipFor = createShared(
   { equals: sameMembers },
 );
 
-// ============================================
-// DEVICE VIEW BUILDER
-// ============================================
-
-/**
- * Build a DeviceView from registry data
- */
-export function buildDeviceView(device: DeviceRegistryEntry): DeviceView {
+function buildDeviceView(device: DeviceRegistryEntry): DeviceView {
   return {
     id: device.id,
     name: device.name ?? "",
@@ -179,15 +172,4 @@ export function getAreaViews(): AreaView[] {
   return Object.keys(state.areas).map((areaId) =>
     assembleAreaView(areaId, membership.get(areaId) ?? NO_MEMBERS),
   );
-}
-
-/**
- * Get area view
- */
-export function getAreaView(areaId: AreaId): AreaView | undefined {
-  try {
-    return buildAreaView(areaId);
-  } catch {
-    return undefined;
-  }
 }

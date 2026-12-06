@@ -142,13 +142,6 @@ export function getEntityViews(entityIds: EntityId[]): EntityView[] {
   return views;
 }
 
-/**
- * Get all entity views
- */
-export function getAllEntityViews(): EntityView[] {
-  return getEntityViews(Object.keys(state.entities));
-}
-
 /** Equal when everything a reader renders is equal by value; lastUpdated and context are heartbeat noise. */
 export function entityViewEquals(a: EntityView | undefined, b: EntityView | undefined): boolean {
   if (a === b) return true;

@@ -14,14 +14,6 @@ import type { EntityId } from "../core/types";
 // ============================================
 
 /**
- * History states record
- * Maps entity IDs to their history state arrays
- *
- * Based on HA frontend: HistoryStates
- */
-export type HistoryStates = Record<string, EntityHistoryState[]>;
-
-/**
  * Entity history state point
  * Represents a single point in entity history from Home Assistant
  *
@@ -77,14 +69,6 @@ export interface EntityHistoryData {
   lastFetched: number | null;
 }
 
-/**
- * History data for multiple entities
- */
-export interface HistoryData {
-  /** Entity ID -> History data */
-  [entityId: EntityId]: EntityHistoryData;
-}
-
 // ============================================
 // HISTORY QUERY OPTIONS
 // ============================================
@@ -127,32 +111,4 @@ export interface EntityHistoryQueryOptions {
   minimalResponse?: boolean;
   /** No attributes */
   noAttributes?: boolean;
-}
-
-// ============================================
-// HISTORY RESULT TYPES
-// ============================================
-
-/**
- * History query result
- */
-export interface HistoryResult {
-  /** History data for each entity */
-  data: HistoryData;
-  /** Loading state */
-  loading: boolean;
-  /** Error if any */
-  error: Error | null;
-}
-
-/**
- * Single entity history result
- */
-export interface EntityHistoryResult {
-  /** History data */
-  data: EntityHistoryData | null;
-  /** Loading state */
-  loading: boolean;
-  /** Error if any */
-  error: Error | null;
 }

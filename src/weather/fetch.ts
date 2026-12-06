@@ -6,12 +6,7 @@
 
 import { dataSource } from "../core/data-source";
 import type { EntityId } from "../core/types";
-import type {
-  ForecastType,
-  WeatherForecast,
-  WeatherForecastData,
-  WeatherForecastsData,
-} from "./types";
+import type { ForecastType, WeatherForecast, WeatherForecastsData } from "./types";
 
 /**
  * Fetch forecast for a single entity and type
@@ -51,33 +46,4 @@ export async function fetchForecasts(
   await Promise.all(fetchPromises);
 
   return { entityId, forecasts, loading, errors, lastFetched };
-}
-
-/**
- * Fetch forecast data with error handling
- */
-export async function fetchForecastData(
-  entityId: EntityId,
-  type: ForecastType,
-): Promise<WeatherForecastData> {
-  try {
-    const forecast = await fetchForecast(entityId, type);
-    return {
-      entityId,
-      type,
-      forecast,
-      loading: false,
-      error: null,
-      lastFetched: Date.now(),
-    };
-  } catch (error) {
-    return {
-      entityId,
-      type,
-      forecast: [],
-      loading: false,
-      error: error instanceof Error ? error : new Error(String(error)),
-      lastFetched: null,
-    };
-  }
 }

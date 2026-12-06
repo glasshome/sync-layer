@@ -67,9 +67,10 @@ export interface SyncLayerConnection {
    * await unsubscribe();
    * ```
    */
-  // major: L-C-051
-  // oxlint-disable-next-line typescript/no-explicit-any -- public signature; tighten in 2.0
-  subscribeEvents(callback: (event: HAEvent<any>) => void, eventType?: string): Promise<() => void>;
+  subscribeEvents(
+    callback: (event: HAEvent<unknown>) => void,
+    eventType?: string,
+  ): Promise<() => void>;
 
   /**
    * Subscribe to message stream
@@ -137,7 +138,5 @@ export interface SyncLayerConnection {
    * unsubscribe();
    * ```
    */
-  // major: L-C-051
-  // oxlint-disable-next-line typescript/no-explicit-any -- public signature; tighten in 2.0
-  addEventListener(handler: (message: any) => void): () => void;
+  addEventListener(handler: (message: unknown) => void): () => void;
 }

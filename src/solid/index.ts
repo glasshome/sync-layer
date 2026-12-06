@@ -21,11 +21,9 @@ export {
   useEntities,
   useEntity,
   useEntityHistory,
-  useEntityState,
   useEntityStatistics,
   useForecast,
   useHassConfig,
-  useLocale,
   useService,
   useStore,
   useTemperatureUnit,
@@ -40,4 +38,4 @@ export type { StatisticsResource } from "./hooks";
 // DERIVED INDICES
 // ============================================
 
-export { allEntityIds, byArea, byDevice, byDomain, byFloor, byLabel } from "./indices";
+export { byDomain } from "./indices";

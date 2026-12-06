@@ -7,7 +7,7 @@
 import { mergeRow, storedRow } from "../core/merge";
 import { state } from "../core/store";
 import type { EntityId } from "../core/types";
-import { fetchForecastData, fetchForecasts } from "./fetch";
+import { fetchForecasts } from "./fetch";
 import type { ForecastType, WeatherForecastData, WeatherForecastsData } from "./types";
 
 type Entry = Pick<WeatherForecastData, "forecast" | "loading" | "error" | "lastFetched">;
@@ -41,32 +41,6 @@ function writeTypes(
     }
   }
   mergeRow("forecasts", entityId, next);
-}
-
-/**
- * Get forecast for a single entity and type
- */
-export async function getForecast(
-  entityId: EntityId,
-  type: ForecastType,
-): Promise<WeatherForecastData> {
-  const cached = state.forecasts[entityId];
-  const cachedForecast = cached?.forecasts[type];
-  if (cached && cachedForecast && cached.lastFetched[type]) {
-    return {
-      entityId,
-      type,
-      forecast: cachedForecast,
-      loading: cached.loading[type] ?? false,
-      error: cached.errors[type] ?? null,
-      lastFetched: cached.lastFetched[type] ?? null,
-    };
-  }
-
-  const forecastData = await fetchForecastData(entityId, type);
-  writeTypes(entityId, { [type]: forecastData });
-
-  return forecastData;
 }
 
 /**
@@ -137,28 +111,4 @@ export async function getForecasts(
   }
 
   return fetchedData;
-}
-
-/**
- * Refresh forecast
- */
-export async function refreshForecast(
-  entityId: EntityId,
-  type: ForecastType,
-): Promise<WeatherForecastData> {
-  writeTypes(entityId, { [type]: null });
-
-  return getForecast(entityId, type);
-}
-
-/**
- * Refresh forecasts
- */
-export async function refreshForecasts(
-  entityId: EntityId,
-  types: ForecastType[],
-): Promise<WeatherForecastsData> {
-  writeTypes(entityId, Object.fromEntries(types.map((type) => [type, null])));
-
-  return getForecasts(entityId, types);
 }

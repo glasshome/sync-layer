@@ -111,3 +111,73 @@ test("demo lives on ./demo only", async () => {
     expect(demo).toHaveProperty(name);
   expect(await import("./index")).not.toHaveProperty("isDemoMode");
 });
+
+test("the root carries no dead name (03.4)", async () => {
+  const root = await import("./index");
+  for (const name of [
+    "VERSION",
+    "area",
+    "areas",
+    "entity",
+    "entities",
+    "entitiesByAreaAndDomain",
+    "entitiesWhere",
+    "searchEntities",
+    "batchEntityUpdates",
+    "batchServiceCalls",
+    "sendCommand",
+    "toggle",
+    "turnOff",
+    "turnOn",
+    "updateEntity",
+    "getConnectionState",
+    "isConnected",
+    "fetchStream",
+    "fetchStreamData",
+    "refreshStream",
+    "fetchEnergyPreferences",
+    "buildAreaView",
+    "buildDeviceView",
+    "getAreaView",
+    "getAreaViews",
+    "buildEntityView",
+    "entityViewEquals",
+    "getAllEntityViews",
+    "getEntityViews",
+    "DOMAINS_USE_LAST_UPDATED",
+    "entityIdHistoryNeedsAttributes",
+    "LINE_ATTRIBUTES_TO_KEEP",
+    "NEED_ATTRIBUTE_DOMAINS",
+    "fetchEntityHistory",
+    "fetchHistory",
+    "appendHistoryPoint",
+    "bulkAppendHistoryPoints",
+    "MAX_HISTORY_POINTS",
+    "isHistoryTracked",
+    "fetchStatisticsDuringPeriod",
+    "normalizeStatisticTime",
+    "fetchForecastData",
+    "fetchForecasts",
+    "getForecast",
+    "refreshForecast",
+    "refreshForecasts",
+  ])
+    expect(root).not.toHaveProperty(name);
+  for (const name of ["state", "getEntityView", "hassMediaUrl", "fetchForecast", "getForecasts"])
+    expect(root).toHaveProperty(name);
+});
+
+test("./solid carries no dead name (03.4)", async () => {
+  const solid = await import("./solid/index");
+  for (const name of [
+    "useEntityState",
+    "useLocale",
+    "allEntityIds",
+    "byArea",
+    "byDevice",
+    "byFloor",
+    "byLabel",
+  ])
+    expect(solid).not.toHaveProperty(name);
+  expect(solid).toHaveProperty("byDomain");
+});

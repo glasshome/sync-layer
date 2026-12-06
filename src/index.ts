@@ -9,53 +9,6 @@
  * @packageDocumentation
  */
 
-// ============================================
-// CONNECTION MANAGEMENT
-// ============================================
-
-export { getConnectionState, isConnected } from "./connection/state";
-export type { SyncLayerConnection } from "./connection/types";
-
-// ============================================
-// QUERY API
-// ============================================
-
-export { area, areas } from "./query/area-builder";
-export { entities, entity } from "./query/builder";
-export { entitiesByAreaAndDomain, entitiesWhere, searchEntities } from "./query/helpers";
-export type {
-  AreaQueryBuilder,
-  EntitiesQueryBuilder,
-  EntityQueryBuilder,
-  UnsubscribeFunc,
-} from "./query/types";
-
-// ============================================
-// COMMANDS
-// ============================================
-
-export {
-  batchEntityUpdates,
-  batchServiceCalls,
-  sendCommand,
-  toggle,
-  turnOff,
-  turnOn,
-  updateEntity,
-} from "./commands/service";
-
-export type {
-  CommandOptions,
-  CommandResult,
-  EntityUpdateFields,
-  ServiceCallContext,
-  ServiceTarget,
-} from "./commands/types";
-
-// ============================================
-// TYPES
-// ============================================
-
 export type {
   AreaId,
   AreaView,
@@ -86,102 +39,13 @@ export { extractDomain } from "./core/types";
 // projection and is tracked on finding 46.
 export { state } from "./core/store";
 
-// ============================================
-// RE-EXPORT COMMON HA-TYPES
-// ============================================
-
-export type {
-  CallServiceRequest,
-  CoreEventType,
-  Domain,
-  EntityCategory,
-  EntityRegistryEntry,
-  EventStateChangedData,
-  HAEvent,
-  HassConfig,
-  HassUnitSystem,
-  RegistryEntryDisabler,
-  RegistryEntryHider,
-  ServiceCall,
-  ServiceName,
-  WsCommandType,
-  WsResult,
-} from "@glasshome/ha-types";
-
-// ============================================
-// UTILITIES
-// ============================================
-
-export { fetchStream, fetchStreamData } from "./camera/fetch";
-export { refreshStream } from "./camera/query";
-export { fetchEnergyPreferences } from "./energy/prefs";
 export { hassMediaUrl } from "./media/url";
-export type { EnergyDeviceConsumption, EnergyPreferences, EnergySource } from "./energy/prefs";
-export type {
-  CameraStream,
-  CameraStreamData,
-  CameraStreams,
-  StreamFormat,
-  StreamQueryOptions,
-  StreamResult,
-} from "./camera/types";
-export { buildAreaView, buildDeviceView, getAreaView, getAreaViews } from "./entities/area-views";
-export {
-  buildEntityView,
-  entityViewEquals,
-  getAllEntityViews,
-  getEntityView,
-  getEntityViews,
-} from "./entities/views";
-export {
-  DOMAINS_USE_LAST_UPDATED,
-  entityIdHistoryNeedsAttributes,
-  LINE_ATTRIBUTES_TO_KEEP,
-  NEED_ATTRIBUTE_DOMAINS,
-} from "./history/constants";
-export { fetchEntityHistory, fetchHistory } from "./history/fetch";
-export {
-  appendHistoryPoint,
-  bulkAppendHistoryPoints,
-  historyStateToTimeline,
-  MAX_HISTORY_POINTS,
-} from "./history/points";
-export type { HistoryPoint } from "./history/points";
-export { isHistoryTracked, trackEntityHistory, untrackEntityHistory } from "./history/query";
-export { fetchStatisticsDuringPeriod, normalizeStatisticTime } from "./history/statistics";
-export type {
-  StatisticsPeriod,
-  StatisticsQueryOptions,
-  StatisticValue,
-} from "./history/statistics";
-export type {
-  EntityHistoryData,
-  EntityHistoryQueryOptions,
-  EntityHistoryResult,
-  EntityHistoryState,
-  HistoryData,
-  HistoryQueryOptions,
-  HistoryResult,
-  HistoryStates,
-  TimelineState,
-} from "./history/types";
-export { fetchForecast, fetchForecastData, fetchForecasts } from "./weather/fetch";
+export { getEntityView } from "./entities/views";
+export type { EntityHistoryData, EntityHistoryState } from "./history/types";
+export { historyStateToTimeline } from "./history/points";
+export { trackEntityHistory, untrackEntityHistory } from "./history/query";
+export type { StatisticValue } from "./history/statistics";
 export type { CalendarEvent, CalendarEventsData, CalendarWindowOptions } from "./calendar/types";
-export { getForecast, getForecasts, refreshForecast, refreshForecasts } from "./weather/query";
-export type {
-  EntityForecastQueryOptions,
-  ForecastQueryOptions,
-  ForecastResult,
-  ForecastsResult,
-  ForecastType,
-  WeatherForecast,
-  WeatherForecastData,
-  WeatherForecasts,
-  WeatherForecastsData,
-} from "./weather/types";
-
-// ============================================
-// VERSION
-// ============================================
-
-export const VERSION = "0.2.1";
+export { fetchForecast } from "./weather/fetch";
+export { getForecasts } from "./weather/query";
+export type { ForecastType, WeatherForecast } from "./weather/types";

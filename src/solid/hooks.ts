@@ -14,18 +14,11 @@
 import type { HassConfig, HassUnitSystem } from "@glasshome/ha-types";
 import type { Accessor } from "solid-js";
 import { createDeferred, createEffect, createMemo, isPending, mapArray, refresh } from "solid-js";
-import type {
-  AreaView,
-  CameraStreamData,
-  ConnectionState,
-  EntityHistoryData,
-  EntityView,
-  HassEntity,
-  StatisticsQueryOptions,
-  StatisticValue,
-  ForecastType,
-  WeatherForecastsData,
-} from "@glasshome/sync-layer";
+import type { CameraStreamData } from "../camera/types";
+import type { AreaView, ConnectionState, EntityView, HassEntity } from "../core/types";
+import type { StatisticsQueryOptions, StatisticValue } from "../history/statistics";
+import type { EntityHistoryData } from "../history/types";
+import type { ForecastType, WeatherForecastsData } from "../weather/types";
 import type { GlassHomeState } from "../core/store";
 // Relative, not the package's own entry. Importing values from
 // "@glasshome/sync-layer" here loads a SECOND copy of this package — the store
