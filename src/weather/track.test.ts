@@ -162,7 +162,7 @@ describe("useForecast", () => {
   test("a forecast is closed and types its condition", () => {
     const forecast: WeatherForecast = { datetime: "2026-12-06T00:00:00Z" };
     // @ts-expect-error unknown forecast key
-    forecast.native_temperature;
+    void forecast.native_temperature;
     expectTypeOf<WeatherForecast["condition"]>().toEqualTypeOf<Condition | undefined>();
   });
 });

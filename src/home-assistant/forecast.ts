@@ -51,7 +51,9 @@ export const isCondition = (word: unknown): word is Condition =>
   typeof word === "string" && (CONDITIONS as readonly string[]).includes(word);
 
 /** Keeps the thirteen listed keys of a forecast row; an unknown condition word reads as absent. */
-export function closeForecast(row: { datetime: string } & Record<string, unknown>): WeatherForecast {
+export function closeForecast(
+  row: { datetime: string } & Record<string, unknown>,
+): WeatherForecast {
   const out: WeatherForecast = { datetime: row.datetime };
   for (const key of NUMBER_KEYS) {
     const value = row[key];
