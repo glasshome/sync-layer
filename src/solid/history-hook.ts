@@ -20,6 +20,7 @@ import {
   type StatisticValue,
 } from "../history/statistics";
 import type { TimelineState } from "../history/types";
+import { entityIdOf } from "./entity-target";
 import type { StatisticsResource } from "./hooks";
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -36,10 +37,6 @@ export type HistoryView = {
 
 type Target = Accessor<string | EntityRef<Kind> | undefined>;
 type Options<W> = W | Accessor<W>;
-
-function entityIdOf(target: string | EntityRef<Kind> | undefined): string {
-  return typeof target === "string" ? target : (target?.[0] ?? "");
-}
 
 /** The change list of one entity over a window, tracked while mounted; with `every`, its statistics buckets. */
 export function useHistory(

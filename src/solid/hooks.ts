@@ -15,8 +15,16 @@ import type { HassUnitSystem } from "@glasshome/ha-types";
 import type { Accessor } from "solid-js";
 import { createEffect, createMemo, mapArray } from "solid-js";
 import type { CameraStreamData } from "../camera/types";
-import type { AreaView, ConnectionState, EntityView, HassEntity, WatchError } from "../core/types";
+import type {
+  AreaView,
+  ConnectionState,
+  EntityRef,
+  EntityView,
+  HassEntity,
+  WatchError,
+} from "../core/types";
 import type { StatisticsQueryOptions, StatisticValue } from "../history/statistics";
+import { entityIdOf } from "./entity-target";
 import { useHistory } from "./history-hook";
 import type { ForecastType, WeatherForecastsData } from "../weather/types";
 import type { GlassHomeState } from "../core/store";
@@ -308,39 +316,30 @@ export function useCamera(entityId: Accessor<string> | string): {
  * polling. `undefined` until the subscription is established.
  */
 export function useCalendarEvents(
-  entityId: Accessor<string> | string,
+  target: Accessor<string | EntityRef<"calendar"> | undefined>,
   options?: CalendarWindowOptions,
 ): Accessor<CalendarEventsData | undefined> {
-  const getId = typeof entityId === "function" ? entityId : () => entityId;
-  createEffect(
-    () => getId(),
-    (id) => {
-      if (id) return dataSource().trackCalendar(id, options);
-    },
-  );
-  return createMemo(() => state.calendars[getId()]);
+  const id = createMemo(() => entityIdOf(target()));
+  createEffect(id, (held) => {
+    if (held) return dataSource().trackCalendar(held, options);
+  });
+  return createMemo(() => state.calendars[id()]);
 }
 
-/**
- * Get reactive weather forecast data. With `types`, the forecast stays live
- * while the caller is mounted: Home Assistant pushes each new one, no polling.
- */
+/** Weather forecasts of the named types, live while the caller is mounted: Home Assistant pushes each new one, no polling. */
 export function useForecast(
-  entityId: Accessor<string> | string,
-  types?: ForecastType[],
+  target: Accessor<string | EntityRef<"weather"> | undefined>,
+  types: readonly ForecastType[],
 ): Accessor<WeatherForecastsData | undefined> {
-  const getId = typeof entityId === "function" ? entityId : () => entityId;
-  createEffect(
-    () => getId(),
-    (id) => {
-      if (!id || !types) return;
-      const untrackAll = types.map((type) => dataSource().trackForecast(id, type));
-      return () => {
-        for (const untrack of untrackAll) untrack();
-      };
-    },
-  );
-  return createMemo(() => state.forecasts[getId()]);
+  const id = createMemo(() => entityIdOf(target()));
+  createEffect(id, (held) => {
+    if (!held) return;
+    const untrackAll = types.map((type) => dataSource().trackForecast(held, type));
+    return () => {
+      for (const untrack of untrackAll) untrack();
+    };
+  });
+  return createMemo(() => state.forecasts[id()]);
 }
 
 // ============================================

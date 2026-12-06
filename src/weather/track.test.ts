@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { flush } from "solid-js";
+import { createRoot, flush } from "solid-js";
+import { installDataSource } from "../core/data-source";
+import { useForecast } from "../solid/hooks";
 import { setPrivilegedConn } from "../core/privileged-conn";
 import { resetStore, state } from "../core/store";
 import { forceResubscribeForecasts, resetForecastTracking, trackForecast } from "./track";
@@ -84,5 +86,46 @@ describe("trackForecast", () => {
     setPrivilegedConn(conn);
     await forceResubscribeForecasts();
     expect(conn.subs.length).toBe(1);
+  });
+});
+
+describe("useForecast", () => {
+  test("a mounted reader tracks the named types and releases them on dispose", () => {
+    const tracked: string[] = [];
+    const released: string[] = [];
+    const uninstall = installDataSource({
+      trackForecast: (entityId, type) => {
+        tracked.push(`${entityId}:${type}`);
+        return () => void released.push(`${entityId}:${type}`);
+      },
+    });
+    const dispose = createRoot((d) => {
+      useForecast(() => "weather.home", ["daily"]);
+      return d;
+    });
+    flush();
+    expect(tracked).toEqual(["weather.home:daily"]);
+    expect(released).toEqual([]);
+    dispose();
+    expect(released).toEqual(["weather.home:daily"]);
+    uninstall();
+  });
+
+  test("an empty ref tracks nothing", () => {
+    const tracked: string[] = [];
+    const uninstall = installDataSource({
+      trackForecast: (entityId, type) => {
+        tracked.push(`${entityId}:${type}`);
+        return () => {};
+      },
+    });
+    const dispose = createRoot((d) => {
+      useForecast(() => [], ["daily"]);
+      return d;
+    });
+    flush();
+    expect(tracked).toEqual([]);
+    dispose();
+    uninstall();
   });
 });
