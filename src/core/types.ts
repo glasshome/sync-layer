@@ -70,7 +70,7 @@ export interface HassEntity {
   /** Current state value (e.g., "on", "off", "23.5") */
   state: string;
   /** Entity attributes (brightness, temperature, etc.) */
-  // oxlint-disable-next-line typescript/no-explicit-any -- HA attribute bag
+  // oxlint-disable-next-line typescript/no-explicit-any -- Home Assistant attributes are open; widgets read them only through widget-sdk/hass
   attributes: Record<string, any>;
   /** ISO 8601 timestamp of last state change */
   last_changed: string;
@@ -227,8 +227,7 @@ export interface EntityView {
    * Use those fields instead of reaching into `attributes`.
    */
   attributes: Omit<
-    // major: L-C-048
-    // oxlint-disable-next-line typescript/no-explicit-any -- public signature; tighten in 2.0
+    // oxlint-disable-next-line typescript/no-explicit-any -- Home Assistant attributes are open; widgets read them only through widget-sdk/hass
     Record<string, any>,
     "device_class" | "unit_of_measurement" | "friendly_name" | "icon"
   >;

@@ -50,8 +50,7 @@ export interface WeatherForecast {
   /** UV index */
   uv_index?: number;
   /** Additional forecast data */
-  // major: L-C-048
-  // oxlint-disable-next-line typescript/no-explicit-any -- public signature; tighten in 2.0
+  // oxlint-disable-next-line typescript/no-explicit-any -- Home Assistant attributes are open; widgets read them only through widget-sdk/hass
   [key: string]: any;
 }
 
