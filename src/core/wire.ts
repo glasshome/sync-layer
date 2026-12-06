@@ -6,7 +6,7 @@
 import type { EntityRegistryEntry, HassConfig } from "@glasshome/ha-types";
 import * as z from "zod/mini";
 import type { CalendarEvent } from "../calendar/types";
-import { preferLocalPicture } from "../media/local-picture";
+import { preferLocalPicture } from "../home-assistant/local-picture";
 import { deepEqual } from "./equal";
 import type { WeatherForecast } from "../weather/types";
 import type {

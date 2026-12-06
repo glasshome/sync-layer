@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { createRoot, createSignal, flush } from "solid-js";
 import type { HaLink } from "../core/store";
 import { setPrivilegedConn } from "../core/privileged-conn";
-import { settle } from "../testing/ha-wire";
+import { settle } from "../home-assistant/ha-wire";
 import { useHistory } from "./history-hook";
 import { installDataSource } from "../core/data-source";
-import { homeAssistantSource } from "../sources/home-assistant";
+import { homeAssistantSource } from "../home-assistant/source";
 installDataSource(homeAssistantSource);
 
 const ID = "sensor.energy";

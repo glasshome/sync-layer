@@ -1,3 +1,5 @@
+import type { Command, Kind } from "@glasshome/widget-contract";
+
 /**
  * Command types
  *
@@ -25,3 +27,11 @@ export interface ServiceTarget {
   /** Area IDs */
   area_id?: string | string[];
 }
+
+/** A GlassHome command on entities of one kind; the home's adapter lowers it after the grant check. */
+export type EntityCommandRpc = {
+  kind: Kind;
+  command: Command;
+  entityIds: readonly string[];
+  value?: unknown;
+};

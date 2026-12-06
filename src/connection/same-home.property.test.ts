@@ -14,12 +14,12 @@ import {
   settle,
   stateDiff,
   type StateWrite,
-} from "../testing/ha-wire";
+} from "../home-assistant/ha-wire";
 import { mountReaders, type Readers } from "../testing/readers";
 import { resetForecastTracking, trackForecast } from "../weather/track";
 import { attachBridgeToStore, detachBridgeFromStore, reloadAfterBridgeReconnect } from "./bridged";
 import { installDataSource } from "../core/data-source";
-import { homeAssistantSource } from "../sources/home-assistant";
+import { homeAssistantSource } from "../home-assistant/source";
 installDataSource(homeAssistantSource);
 
 const UNIVERSE = [

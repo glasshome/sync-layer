@@ -39,7 +39,7 @@ export type {
 // projection and is tracked on finding 46.
 export { state } from "./core/store";
 
-export { hassMediaUrl } from "./media/url";
+export { hassMediaUrl } from "./home-assistant/media-url";
 export { getEntityView } from "./entities/views";
 export type { EntityHistoryData, EntityHistoryState } from "./history/types";
 export { historyStateToTimeline } from "./history/points";

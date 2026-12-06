@@ -1,4 +1,5 @@
 import type { CapabilityGrant } from "@glasshome/widget-contract";
+import type { EntityCommandRpc } from "../commands/types";
 
 /**
  * Message protocol between the main thread and the HA bridge worker.
@@ -6,8 +7,8 @@ import type { CapabilityGrant } from "@glasshome/widget-contract";
  * Two channels with different privilege:
  * - The worker's own message port (privileged): full tunnel to the HA socket.
  *   Held in closure by the bridge client; never handed to widget code.
- * - Per-widget MessagePorts: exactly one verb (call_service), validated
- *   against the widget's granted capabilities inside the worker.
+ * - Per-widget MessagePorts: two verbs, a service call and a command, each
+ *   validated against the widget's granted capabilities inside the worker.
  */
 
 export type MainToWorker =
@@ -56,8 +57,8 @@ export type WorkerToMain =
       message: string;
     };
 
-/** Widget port: request. The only verb widget code can reach. */
-export interface WidgetServiceCall {
+/** Widget port: a Home Assistant service call. */
+interface WidgetServiceCall {
   id: number;
   domain: string;
   service: string;
@@ -68,6 +69,19 @@ export interface WidgetServiceCall {
   returnResponse?: boolean;
 }
 
+/** Widget port: a GlassHome command, lowered to services only after the grant check. */
+export interface WidgetCommandRequest {
+  id: number;
+  rpc: EntityCommandRpc;
+}
+
+export type WidgetPortRequest = WidgetServiceCall | WidgetCommandRequest;
+
 export type WidgetServiceResult =
   | { id: number; ok: true; result?: unknown }
-  | { id: number; ok: false; code: "CAPABILITY_DENIED" | "UNAVAILABLE" | "ERROR"; message: string };
+  | {
+      id: number;
+      ok: false;
+      code: "CAPABILITY_DENIED" | "UNAVAILABLE" | "UNSUPPORTED" | "ERROR";
+      message: string;
+    };

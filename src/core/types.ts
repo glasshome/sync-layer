@@ -283,6 +283,9 @@ export interface EntityView {
   supportedFeatures?: number;
 }
 
+/** The view as the home's own records give it. */
+export type RawEntityView = EntityView;
+
 // ============================================
 // DEVICE VIEW (sync-layer specific)
 // ============================================

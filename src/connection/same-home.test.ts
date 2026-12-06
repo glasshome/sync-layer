@@ -12,13 +12,13 @@ import {
   SAMPLE_ENTITIES,
   sampleHome,
   settle,
-} from "../testing/ha-wire";
+} from "../home-assistant/ha-wire";
 import { mountReaders, type Readers, type Watched } from "../testing/readers";
 import { resetForecastTracking, trackForecast } from "../weather/track";
 import { attachBridgeToStore, detachBridgeFromStore, reloadAfterBridgeReconnect } from "./bridged";
 import { loadInitialData } from "./manager";
 import { installDataSource } from "../core/data-source";
-import { homeAssistantSource } from "../sources/home-assistant";
+import { homeAssistantSource } from "../home-assistant/source";
 installDataSource(homeAssistantSource);
 
 const EVERYTHING: Watched = {

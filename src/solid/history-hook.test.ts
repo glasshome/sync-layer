@@ -3,7 +3,7 @@ import { createManualClock } from "@glasshome/widget-contract/clock";
 import { createRoot, createSignal, flush } from "solid-js";
 import { type DataSource, installDataSource } from "../core/data-source";
 import { resetStore } from "../core/store";
-import { settle } from "../testing/ha-wire";
+import { settle } from "../home-assistant/ha-wire";
 import { isHistoryTracked, trackHistoryLocally, untrackHistoryLocally } from "../history/query";
 import type { EntityHistoryData, EntityHistoryState } from "../history/types";
 import { useHistory } from "./history-hook";

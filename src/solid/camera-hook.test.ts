@@ -3,10 +3,10 @@ import { createRoot, flush } from "solid-js";
 import type { HaLink } from "../core/store";
 import { setPrivilegedConn } from "../core/privileged-conn";
 import { setLocalState } from "../core/store";
-import { settle } from "../testing/ha-wire";
+import { settle } from "../home-assistant/ha-wire";
 import { useCamera } from "./hooks";
 import { installDataSource } from "../core/data-source";
-import { homeAssistantSource } from "../sources/home-assistant";
+import { homeAssistantSource } from "../home-assistant/source";
 installDataSource(homeAssistantSource);
 
 const CAMERA = "camera.front_door";

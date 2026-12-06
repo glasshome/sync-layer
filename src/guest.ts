@@ -7,3 +7,7 @@ export type { DataSource } from "./core/data-source";
 export { setPrivilegedConn } from "./core/privileged-conn";
 export { setState } from "./core/store";
 export { historyStateToTimeline } from "./history/points";
+export type { EntityCommandRpc } from "./commands/types";
+export type { RawEntityView } from "./core/types";
+export { rawEntityView } from "./entities/views";
+export { stateAttribute } from "./home-assistant/fields";

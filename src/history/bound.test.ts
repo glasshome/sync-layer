@@ -13,7 +13,7 @@ import {
 import { isHistoryTracked, trackEntityHistory, untrackEntityHistory } from "./query";
 import type { EntityHistoryState } from "./types";
 import { installDataSource } from "../core/data-source";
-import { homeAssistantSource } from "../sources/home-assistant";
+import { homeAssistantSource } from "../home-assistant/source";
 installDataSource(homeAssistantSource);
 
 const SENSOR = "sensor.power";

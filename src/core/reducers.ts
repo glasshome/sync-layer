@@ -1,4 +1,4 @@
-import { preferLocalPicture } from "../media/local-picture";
+import { preferLocalPicture } from "../home-assistant/local-picture";
 import { mergeEntities } from "./merge";
 import { setLocalState } from "./store";
 import type { HassEntity, StatisticMetadata } from "./types";

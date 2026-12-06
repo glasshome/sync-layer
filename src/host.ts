@@ -28,4 +28,9 @@ export { getWebRtcClientConfig, sendWebRtcCandidate, startWebRtcSession } from "
 export { callService } from "./commands/service";
 export { installDataSource } from "./core/data-source";
 export type { DataSource } from "./core/data-source";
-export { homeAssistantSource } from "./sources/home-assistant";
+export { homeAssistantSource } from "./home-assistant/source";
+export type { EntityCommandRpc } from "./commands/types";
+export type { RawEntityView } from "./core/types";
+export { rawEntityView } from "./entities/views";
+export { homeAssistantAdapter, stateAttribute } from "./home-assistant";
+export { grantsCommand } from "./worker/enforcement";
