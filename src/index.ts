@@ -17,6 +17,7 @@ export type {
   DeviceView,
   EntityDomain,
   EntityId,
+  EntityList,
   EntityRef,
   EntityView,
   WatchError,

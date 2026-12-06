@@ -1,7 +1,7 @@
 import type { EntityRegistryEntry } from "@glasshome/ha-types";
 import { describe, expect, test } from "bun:test";
 import type { HassEntity } from "../core/types";
-import { buildEntityView } from "./views";
+import { buildEntityView, rawEntityView } from "./views";
 
 const now = "2026-01-01T00:00:00.000Z";
 
@@ -51,14 +51,16 @@ function registryEntry(translation_key: string | null): EntityRegistryEntry {
 
 describe("buildEntityView translation key", () => {
   test("carries the registry entry's translation_key", () => {
-    expect(buildEntityView(entity, registryEntry("boost")).translationKey).toBe("boost");
+    expect(rawEntityView(buildEntityView(entity, registryEntry("boost")))?.translationKey).toBe(
+      "boost",
+    );
   });
 
   test("a registry entry without one gives null", () => {
-    expect(buildEntityView(entity, registryEntry(null)).translationKey).toBeNull();
+    expect(rawEntityView(buildEntityView(entity, registryEntry(null)))?.translationKey).toBeNull();
   });
 
   test("an entity without a registry entry gives null", () => {
-    expect(buildEntityView(entity, undefined).translationKey).toBeNull();
+    expect(rawEntityView(buildEntityView(entity, undefined))?.translationKey).toBeNull();
   });
 });

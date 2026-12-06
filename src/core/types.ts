@@ -10,7 +10,7 @@
  */
 
 import type { AreaEntry, DeviceEntry, EntityCategory } from "@glasshome/ha-types";
-import type { Kind } from "@glasshome/widget-contract";
+import type { CommandOf, DeviceClassOf, Kind, Reach, StateOf } from "@glasshome/widget-contract";
 
 // ============================================
 // BASIC TYPES
@@ -205,27 +205,12 @@ export interface StatisticData {
 // ENTITY VIEW (sync-layer specific)
 // ============================================
 
-/**
- * Unified entity view combining runtime state and registry metadata
- *
- * This is the primary interface for working with entities in the sync-layer.
- * It combines live state data with registry metadata to provide a complete
- * view of an entity.
- */
-export interface EntityView {
-  // ========== Runtime State ==========
-  /** Unique entity identifier */
+/** The view as the home's own records give it: Home Assistant's attributes and registry fields. */
+export interface RawEntityView {
   id: EntityId;
-  /** Entity domain (e.g., "light", "sensor") */
   domain: EntityDomain;
-  /** Current state value */
   state: string;
-  /**
-   * Entity attributes from Home Assistant, excluding keys that are
-   * surfaced as canonical resolved fields elsewhere on EntityView
-   * (`deviceClass`, `unitOfMeasurement`, `friendlyName`, `icon`).
-   * Use those fields instead of reaching into `attributes`.
-   */
+  /** Home Assistant attributes, minus the keys lifted into `deviceClass`, `unitOfMeasurement`, `friendlyName` and `icon`. */
   attributes: Omit<
     // oxlint-disable-next-line typescript/no-explicit-any -- Home Assistant attributes are open; widgets read them only through widget-sdk/hass
     Record<string, any>,
@@ -233,90 +218,119 @@ export interface EntityView {
   >;
   lastChanged: Date;
   lastUpdated: Date;
-  /** Event context */
   context: {
     id: string;
     parentId: string | null;
     userId: string | null;
   };
-
-  // ========== Registry Metadata ==========
-  /** Entity name (from registry or friendly_name) */
   name: string;
-  /** Friendly display name */
   friendlyName: string;
-  /** Area ID where entity is located */
   areaId: AreaId | null;
-  /** Device ID this entity belongs to */
   deviceId: DeviceId | null;
-  /** Platform/integration that provides this entity */
   platform: string;
   /** Home Assistant's translation key for this entity, which names its state texts */
   translationKey?: string | null;
-  /** Unique ID from integration */
   uniqueId: string | null;
-
-  // ========== Computed Properties ==========
-  /** Whether entity is disabled */
   isDisabled: boolean;
-  /** Whether entity is hidden */
   isHidden: boolean;
-  /** Resolved icon (registry icon, attribute icon, or domain default) */
   icon: string | null;
-  /** Icon source (registry, attribute, or default) */
   iconSource: "registry" | "attribute" | "default";
-  /** Entity category (config, diagnostic, or null) */
   entityCategory: EntityCategory | null;
-
-  // ========== Collections ==========
-  /** Labels applied to this entity */
   labels: LabelId[];
-  /** Entity aliases */
   aliases: string[];
-
-  // ========== Optional Extended Data ==========
-  /** Device class (e.g., "temperature", "humidity") */
   deviceClass?: string | null;
-  /** Unit of measurement */
   unitOfMeasurement?: string | null;
-  /** Supported features bitmask */
   supportedFeatures?: number;
 }
 
-/** The view as the home's own records give it. */
-export type RawEntityView = EntityView;
+/** A numeric span a ranged command takes. */
+export type CommandRange = { min: number; max: number; step: number };
+
+/** What a widget reads of one entity, in GlassHome words; `state` is null with no reading, and `reach` says whether the home can reach the device. */
+export type EntityView<K extends Kind = Kind> = {
+  id: EntityId;
+  kind: K;
+  state: StateOf<K> | null;
+  reach: Reach;
+  on: boolean;
+  name: string;
+  friendlyName: string;
+  areaId: AreaId | null;
+  deviceId: DeviceId | null;
+  icon: string | null;
+  deviceClass: DeviceClassOf<K> | null;
+  unitOfMeasurement: string | null;
+  lastChanged: Date;
+  lastUpdated: Date;
+  labels: readonly string[];
+  aliases: readonly string[];
+  level?: number;
+  color?: { h: number; s: number };
+  colorTemp?: number;
+  effect?: string;
+  position?: number;
+  tilt?: number;
+  open?: boolean;
+  locked?: boolean;
+  setpoint?: number | { low: number; high: number };
+  value?: number;
+  mode?: string;
+  preset?: string;
+  fanMode?: string;
+  oscillating?: boolean;
+  option?: string;
+  direction?: string;
+  activity?: string;
+  current?: number;
+  humidity?: number;
+  volume?: number;
+  muted?: boolean;
+  playing?: boolean;
+  shuffle?: boolean;
+  repeat?: string;
+  soundMode?: string;
+  members?: readonly string[];
+  media?: {
+    title?: string;
+    artist?: string;
+    album?: string;
+    duration?: number;
+    position?: number;
+    positionAt?: Date;
+  };
+  source?: string;
+  battery?: number;
+  picture?: string;
+  stream?: { snapshot: string; mjpeg?: string };
+  brand?: string;
+  model?: string;
+  motionDetection?: boolean;
+  feelsLike?: number;
+  uvIndex?: number;
+  wind?: { speed: number; bearing?: number; unit: string };
+  pressure?: { value: number; unit: string };
+  visibility?: { value: number; unit: string };
+  can: Readonly<Partial<Record<CommandOf<K>, boolean>>>;
+  options: Readonly<Partial<Record<CommandOf<K>, readonly string[]>>>;
+  range: Readonly<Partial<Record<CommandOf<K>, CommandRange>>>;
+};
+
+/** What `field.entities(kind)` stores: entity ids of one kind. */
+export type EntityList<K extends Kind> = readonly string[] & { readonly __kind?: K };
 
 // ============================================
 // DEVICE VIEW (sync-layer specific)
 // ============================================
 
-/**
- * Device view combining registry data with computed properties
- */
+/** What a widget shows of a device. */
 export interface DeviceView {
-  // ========== Registry Data ==========
-  /** Unique device identifier */
   id: DeviceId;
-  /** Device name */
+  /** The homeowner's name for the device, else the integration's. */
   name: string;
-  /** User-friendly name */
-  nameByUser: string | null;
-  /** Manufacturer */
   manufacturer: string | null;
-  /** Model */
   model: string | null;
-  /** Software version */
   swVersion: string | null;
-  /** Area ID where device is located */
   areaId: AreaId | null;
-  /** Configuration entry IDs */
-  configEntries: string[];
-  /** Device connections */
-  connections: Array<[string, string]>;
-  /** Device identifiers */
-  identifiers: Array<[string, string]>;
-  /** Whether device is disabled */
-  disabledBy: string | null;
 }
 
 // ============================================
@@ -340,7 +354,7 @@ export interface AreaView {
   floorId: FloorId | null;
   /** Area icon */
   icon: string | null;
-  /** Area picture */
+  /** Area picture, a loadable URL */
   picture: string | null;
   /** Labels applied to this area */
   labels: LabelId[];
@@ -348,10 +362,6 @@ export interface AreaView {
   temperatureEntityId: EntityId | null;
   /** Humidity entity ID for this area */
   humidityEntityId: EntityId | null;
-  /** Created timestamp */
-  createdAt: string;
-  /** Last modified timestamp */
-  modifiedAt: string;
 
   // ========== Computed (via Query Engine) ==========
   /** Entities in this area (direct + via devices) - uses query engine */

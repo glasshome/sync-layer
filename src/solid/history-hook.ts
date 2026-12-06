@@ -20,6 +20,7 @@ import {
   type StatisticValue,
 } from "../history/statistics";
 import type { TimelineState } from "../history/types";
+import { homeAssistantAdapter } from "../home-assistant";
 import { entityIdOf } from "./entity-target";
 import type { StatisticsResource } from "./hooks";
 
@@ -27,7 +28,7 @@ const DAY_MS = 24 * 60 * 60_000;
 
 export type HistoryEvery = StatisticsPeriod;
 export type HistoryWindow = { startTime?: Date; endTime?: Date };
-export type TimelinePoint = Omit<TimelineState, "attributes">;
+export type TimelinePoint = Omit<TimelineState, "attributes" | "state"> & { state: string | null };
 export type HistoryView = {
   window: { startTime: Date; endTime: Date | null };
   timeline: readonly TimelinePoint[];
@@ -120,11 +121,19 @@ function changeList(
         startTime: new Date(startMs()),
         endTime: endMs() === undefined ? null : new Date(endMs() ?? 0),
       },
-      timeline: (held?.timeline ?? []).filter((p) => p.timestamp >= from && p.timestamp <= to),
+      timeline: (held?.timeline ?? [])
+        .filter((p) => p.timestamp >= from && p.timestamp <= to)
+        .map(readPoint),
       loading: held ? held.loading : error === null,
       error,
     };
   });
+}
+
+/** A point with no reading reads `null`; every other point stays the held one. */
+function readPoint(point: TimelineState): TimelinePoint {
+  const { state } = homeAssistantAdapter.readState(point.state);
+  return state === point.state ? point : Object.freeze({ ...point, state });
 }
 
 interface StatisticsAnswer {

@@ -4,7 +4,8 @@ import { createMemo, createRoot, flush } from "solid-js";
 import { resetStore, setState } from "../core/store";
 import type { AreaRegistryEntry, DeviceRegistryEntry, HassEntity } from "../core/types";
 import { buildAreaView, getAreaViews } from "./area-views";
-import { getEntityView } from "./views";
+import { useAreas } from "../solid/hooks";
+import { getEntityView, rawEntityView } from "./views";
 
 const now = "2026-01-01T00:00:00.000Z";
 
@@ -323,7 +324,8 @@ describe("views shared between readers", () => {
       ],
     });
     const colour = tracked(() => {
-      const rgb = getEntityView("light.a")?.attributes.rgb_color as number[] | undefined;
+      const view = getEntityView("light.a");
+      const rgb = (view && rawEntityView(view))?.attributes.rgb_color as number[] | undefined;
       return rgb?.join(",");
     });
 
@@ -349,5 +351,55 @@ describe("views shared between readers", () => {
 
     expect(late.value()).toBe("on");
     late.dispose();
+  });
+});
+
+describe("what a widget reads of an area (R-69)", () => {
+  afterEach(() => {
+    resetStore();
+    flush();
+  });
+
+  test("a widget's device view carries six fields, its name resolved (R-69)", () => {
+    seed({
+      areas: [makeArea("a1", "Hall")],
+      devices: [
+        {
+          ...makeDevice("hue", "a1"),
+          name: "Hue bridge",
+          name_by_user: "Hall bridge",
+          connections: [["mac", "00:17:88:01:02:03"]],
+          identifiers: [["hue", "001788010203"]],
+        },
+      ],
+      registry: [],
+    });
+    const hall = buildAreaView("a1");
+    expect(hall).not.toHaveProperty("createdAt");
+    expect(hall).not.toHaveProperty("modifiedAt");
+    expect(Object.keys(hall.devices[0] ?? {}).sort()).toEqual([
+      "areaId",
+      "id",
+      "manufacturer",
+      "model",
+      "name",
+      "swVersion",
+    ]);
+    expect(hall.devices[0]?.name).toBe("Hall bridge");
+  });
+
+  test("an area rename still reaches useAreas (R-69)", () => {
+    seed({ areas: [makeArea("a1", "Hall")], devices: [], registry: [] });
+    const [areas, dispose] = createRoot((dispose) => [useAreas(), dispose] as const);
+    flush();
+    expect(areas()[0]?.name).toBe("Hall");
+    seed({
+      areas: [{ ...makeArea("a1", "Hallway"), modified_at: "2026-12-05T10:00:00.000Z" }],
+      devices: [],
+      registry: [],
+    });
+    flush();
+    expect(areas()[0]?.name).toBe("Hallway");
+    dispose();
   });
 });

@@ -166,7 +166,7 @@ describe("useEntityHistory hands out plain history", () => {
   test("the arrays are no store proxies and each live point reaches the reader", async () => {
     answering(() => everySecond(3));
     await trackEntityHistory(SENSOR, { startTime: START });
-    const seen: (string | undefined)[] = [];
+    const seen: (string | null | undefined)[] = [];
     let plain = false;
     const dispose = createRoot((dispose) => {
       const history = useEntityHistory(() => SENSOR, { startTime: START });

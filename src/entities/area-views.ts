@@ -24,6 +24,7 @@ import type {
   EntityId,
   EntityView,
 } from "../core/types";
+import { hassMediaUrl } from "../home-assistant/media-url";
 import { getEntityViews } from "./views";
 
 // ============================================
@@ -89,16 +90,11 @@ const membershipFor = createShared(
 function buildDeviceView(device: DeviceRegistryEntry): DeviceView {
   return {
     id: device.id,
-    name: device.name ?? "",
-    nameByUser: device.name_by_user ?? null,
+    name: device.name_by_user ?? device.name ?? "",
     manufacturer: device.manufacturer ?? null,
     model: device.model ?? null,
     swVersion: device.sw_version ?? null,
     areaId: device.area_id ?? null,
-    configEntries: device.config_entries ?? [],
-    connections: device.connections ?? [],
-    identifiers: device.identifiers ?? [],
-    disabledBy: device.disabled_by ?? null,
   };
 }
 
@@ -133,6 +129,7 @@ function assembleAreaView(areaId: AreaId, membership: AreaMembership): AreaView 
 
   const devices = membership.devices.map((device) => buildDeviceView(device));
   const entityIds = membership.entityIds;
+  const picture = area.picture ?? null;
 
   return {
     id: areaId,
@@ -141,12 +138,12 @@ function assembleAreaView(areaId: AreaId, membership: AreaMembership): AreaView 
     aliases: Array.isArray(area.aliases) ? area.aliases : [],
     floorId: area.floor_id ?? null,
     icon: area.icon ?? null,
-    picture: area.picture ?? null,
+    get picture(): string | null {
+      return picture === null ? null : (hassMediaUrl(picture) ?? null);
+    },
     labels: Array.isArray(area.labels) ? area.labels : [],
     temperatureEntityId: area.temperature_entity_id ?? null,
     humidityEntityId: area.humidity_entity_id ?? null,
-    createdAt: area.created_at ?? "",
-    modifiedAt: area.modified_at ?? "",
     devices,
     entityIds,
     deviceIds: devices.map((d) => d.id),

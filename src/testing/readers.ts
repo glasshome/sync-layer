@@ -48,7 +48,7 @@ export function mountReaders(watched: Watched): Readers {
     const entityIds = watched.entities ?? [];
     for (const id of entityIds) {
       reader(`entity ${id}`, () => deep(state.entities[id]));
-      const view = useEntity(id);
+      const view = useEntity(() => id);
       reader(`useEntity ${id}`, view);
       const row = useEntityState(id);
       reader(`useEntityState ${id}`, row);

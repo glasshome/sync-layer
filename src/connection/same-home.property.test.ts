@@ -3,6 +3,8 @@ import fc from "fast-check";
 import { resetCalendarTracking, trackCalendarEvents } from "../calendar/track";
 import { deepEqual } from "../core/equal";
 import { resetStore, state } from "../core/store";
+import type { HassEntity } from "../core/types";
+import { buildEntityView, entityViewEquals } from "../entities/views";
 import { applyDiff, decodeCompressed, decodeState } from "../core/wire";
 import { trackEntityHistory, untrackEntityHistory } from "../history/query";
 import {
@@ -198,14 +200,12 @@ function play(home: ReturnType<typeof sampleHome>, ops: Op[]): void {
 const points = () =>
   Object.fromEntries(UNIVERSE.map((id) => [id, state.history[id]?.timeline.length ?? 0]));
 
-// The view lifts these four out of the attributes and reads a null one as absent.
-const LIFTED = ["friendly_name", "unit_of_measurement", "device_class", "icon"];
-const viewable = (attributes: Record<string, unknown> | undefined) =>
-  Object.fromEntries(
-    Object.entries(attributes ?? {}).filter(
-      ([key, value]) => !(LIFTED.includes(key) && value == null),
-    ),
-  );
+/** Whether a reader of the typed view sees the row change: the views built from both rows differ. */
+const viewChanged = (id: string, before: HassEntity | null, after: HassEntity | null) => {
+  const registry = state.entityRegistry[id];
+  const view = (row: HassEntity | null) => (row ? buildEntityView(row, registry) : undefined);
+  return !entityViewEquals(view(before), view(after));
+};
 
 const RUNS = { numRuns: 60 };
 
@@ -244,17 +244,14 @@ describe("a home replayed to the dashboard", () => {
         const others = Object.keys(r.ran()).filter((name) => !name.endsWith(` ${id}`));
         expect(others.filter((name) => name !== "useEntities")).toEqual([]);
         const after = decodeState(asDict(home.states.get(id) as HaState));
-        const read =
-          before?.state !== after?.state ||
-          !deepEqual(viewable(before?.attributes), viewable(after?.attributes));
-        if (read) expect(r.ran()[`useEntity ${id}`]).toBe(1);
+        if (viewChanged(id, before, after)) expect(r.ran()[`useEntity ${id}`]).toBe(1);
         if (after?.last_updated !== before?.last_updated) expect(r.ran()[`entity ${id}`]).toBe(1);
       }),
       RUNS,
     );
   });
 
-  test("(c) a value changed inside an attribute reaches the entity's view", async () => {
+  test("(c) a value changed inside an attribute reaches the readers its typed view shows it to", async () => {
     const nested = fc.oneof(
       fc.array(primitive, { minLength: 1, maxLength: 4 }),
       fc.dictionary(fc.constantFrom("a", "b", "c"), primitive, { minKeys: 1 }),
@@ -274,12 +271,15 @@ describe("a home replayed to the dashboard", () => {
           const { home, readers: r } = await connected({
             [id]: { state: "on", attributes: { [key]: from } },
           });
+          const before = decodeState(asDict(home.states.get(id) as HaState));
           r.reset();
 
           home.set(id, { attributes: { [key]: to } });
           await settle();
 
-          expect(r.ran()[`useEntity ${id}`]).toBe(1);
+          const after = decodeState(asDict(home.states.get(id) as HaState));
+          expect(r.ran()[`entity ${id}`]).toBe(1);
+          expect(r.ran()[`useEntity ${id}`]).toBe(viewChanged(id, before, after) ? 1 : undefined);
         },
       ),
       RUNS,

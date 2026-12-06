@@ -1,6 +1,6 @@
 import type { EntityRegistryEntry } from "@glasshome/ha-types";
 import type { Kind } from "@glasshome/widget-contract";
-import type { AreaId, EntityView, HassEntity, RawEntityView } from "../core/types";
+import type { AreaId, HassEntity, RawEntityView } from "../core/types";
 import { extractDomain } from "../core/types";
 import type { SunReading } from "../home/daylight";
 
@@ -84,10 +84,6 @@ export function rawEntityViewOf(
     unitOfMeasurement: registry?.unit_of_measurement ?? attributes.unit_of_measurement ?? null,
     supportedFeatures: registry?.supported_features ?? attributes.supported_features,
   };
-}
-
-export function toEntityView(raw: RawEntityView): EntityView {
-  return raw;
 }
 
 type StateField = "mode" | "preset" | "fanMode" | "activity";

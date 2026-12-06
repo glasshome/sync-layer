@@ -109,6 +109,23 @@ describe("useHistory", () => {
     expect(day()?.error).toBeNull();
   });
 
+  test("a point with no reading reads null (R-67)", async () => {
+    install({
+      history: async () => ({
+        "sensor.temp": [
+          { s: "21.5", a: {}, lu: DAY_START.getTime() / 1000 },
+          { s: "unavailable", a: {}, lu: DAY_START.getTime() / 1000 + 60 },
+        ],
+      }),
+    });
+    const view = mounted(() => useHistory(() => "sensor.temp", { startTime: DAY_START }));
+    await settled();
+    expect(view()?.timeline.map((p) => p.state)).toEqual(["21.5", null]);
+    dispose?.();
+    dispose = undefined;
+    while (isHistoryTracked("sensor.temp")) untrackHistoryLocally("sensor.temp");
+  });
+
   test("a later reader reaching further back widens the held window", async () => {
     install();
     mounted(() => useHistory(() => "sensor.power", { startTime: HOUR_START }));

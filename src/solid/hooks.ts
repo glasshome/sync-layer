@@ -13,11 +13,13 @@
 
 import type { HassUnitSystem } from "@glasshome/ha-types";
 import type { Accessor } from "solid-js";
-import { createEffect, createMemo, mapArray } from "solid-js";
+import { createEffect, createMemo, mapArray, untrack } from "solid-js";
 import type { CameraStreamData } from "../camera/types";
+import type { Kind } from "@glasshome/widget-contract";
 import type {
   AreaView,
   ConnectionState,
+  EntityList,
   EntityRef,
   EntityView,
   HassEntity,
@@ -69,47 +71,41 @@ export interface StatisticsResource {
 // ============================================
 
 /**
- * Get a reactive EntityView for an entity ID.
- *
- * Registers the entity for live updates via the subscription manager.
- * Only re-runs when the specific entity's data changes.
+ * A reactive view of one entity, registered for live updates while mounted.
+ * Only re-runs when that entity's view changes.
  */
-export function useEntity(entityId: Accessor<string> | string): Accessor<EntityView | undefined> {
-  const getId = typeof entityId === "function" ? entityId : () => entityId;
+export function useEntity<K extends Kind>(
+  ref: Accessor<string | EntityRef<K> | undefined>,
+): Accessor<EntityView<K> | undefined> {
+  const id = createMemo(() => entityIdOf(ref()));
 
-  createEffect(
-    () => getId(),
-    (id) => {
-      if (id) return registerEntity(id);
-    },
-  );
+  createEffect(id, (held) => {
+    if (held) return registerEntity(held);
+  });
 
-  return createMemo(
-    () => {
-      const id = getId();
-      if (!id) return undefined;
-      return getEntityView(id);
-    },
-    { equals: entityViewEquals },
-  );
+  return createMemo(() => (id() ? viewOf<K>(id()) : undefined), { equals: entityViewEquals });
 }
 
-/**
- * Get reactive EntityViews for multiple entity IDs.
- *
- * Registers all entity IDs for live updates via the subscription manager.
- */
-export function useEntities(entityIds: Accessor<string[]>): Accessor<EntityView[]> {
-  createEffect(() => entityIds(), registerAll);
+/** Reactive views of several entities, each registered for live updates while mounted. */
+export function useEntities<K extends Kind>(
+  ids: Accessor<EntityList<K> | readonly string[] | undefined>,
+): Accessor<readonly EntityView<K>[]> {
+  const list = createMemo(() => [...(ids() ?? [])], {
+    equals: (a, b) => a.length === b.length && a.every((id, i) => id === b[i]),
+  });
+  createEffect(list, registerAll);
 
   // A view per id, so one entity changing rebuilds its view and none of the others.
-  const views = mapArray(entityIds, (id) =>
-    createMemo(() => getEntityView(id), { equals: entityViewEquals }),
+  const views = mapArray(list, (id) =>
+    createMemo(() => viewOf<K>(id), { equals: entityViewEquals }),
   );
   return createMemo(() => views().flatMap((view) => view() ?? []), {
     equals: (a, b) => a.length === b.length && a.every((view, i) => view === b[i]),
   });
 }
+
+/** A ref of kind K names an entity of kind K, so its view is read as one. */
+const viewOf = <K extends Kind>(id: string) => getEntityView(id) as EntityView<K> | undefined;
 
 /**
  * Get raw HassEntity state (without EntityView transformation).
@@ -217,11 +213,21 @@ export function useToggle(): typeof toggle {
  * Get reactive list of all area views.
  */
 export function useAreas(): Accessor<AreaView[]> {
+  const modifiedAt = new WeakMap<AreaView, string | undefined>();
   return createMemo(
     // Registry-driven: getAreaViews resolves membership without reading entity
     // state (AreaView.entities is a lazy getter), so this memo recomputes on
     // registry changes, not on every entity state tick.
-    () => getAreaViews(),
+    () => {
+      const views = getAreaViews();
+      for (const view of views) {
+        modifiedAt.set(
+          view,
+          untrack(() => state.areas[view.id]?.modified_at),
+        );
+      }
+      return views;
+    },
     {
       equals: (a, b) => {
         if (a.length !== b.length) return false;
@@ -233,7 +239,7 @@ export function useAreas(): Accessor<AreaView[]> {
           // invoke the lazy getter and pull entity state back into this memo.
           if (
             aItem.id !== bItem.id ||
-            aItem.modifiedAt !== bItem.modifiedAt ||
+            modifiedAt.get(aItem) !== modifiedAt.get(bItem) ||
             aItem.entityIds.length !== bItem.entityIds.length
           )
             return false;

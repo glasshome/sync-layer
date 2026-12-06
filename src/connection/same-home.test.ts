@@ -305,7 +305,7 @@ describe("entity views", () => {
     await settle();
 
     const again = getEntityView("climate.bedroom");
-    expect(snapshot(again?.attributes.hvac_modes)).not.toBe(snapshot(first?.attributes.hvac_modes));
+    expect(snapshot(again?.options.mode)).not.toBe(snapshot(first?.options.mode));
     expect(entityViewEquals(first, again)).toBe(true);
   });
 });
@@ -315,11 +315,11 @@ describe("a value changed inside a row", () => {
     const r = await connect({ entities: ["light.sofa"] });
     const attributes = home.states.get("light.sofa")?.attributes ?? {};
 
-    home.set("light.sofa", { attributes: { ...attributes, rgb_color: [0, 255, 0] } });
+    home.set("light.sofa", { attributes: { ...attributes, hs_color: [120, 100] } });
     await settle();
 
     expect(r.ran()["useEntity light.sofa"]).toBe(1);
-    expect(state.entities["light.sofa"]?.attributes.rgb_color).toEqual([0, 255, 0]);
+    expect(state.entities["light.sofa"]?.attributes.hs_color).toEqual([120, 100]);
   });
 
   test("an entity's new labels reach its useEntity reader", async () => {

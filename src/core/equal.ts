@@ -10,6 +10,7 @@ function isPlain(value: unknown): value is Plain {
 
 function equalValues(x: unknown, y: unknown): boolean {
   if (Object.is(x, y)) return true;
+  if (x instanceof Date) return y instanceof Date && x.getTime() === y.getTime();
   if (Array.isArray(x)) {
     if (!Array.isArray(y) || x.length !== y.length) return false;
     return x.every((item, i) => equalValues(item, y[i]));
@@ -21,7 +22,7 @@ function equalValues(x: unknown, y: unknown): boolean {
 }
 
 /**
- * Value equality over JSON-shaped data: plain objects and arrays by content, anything else by
+ * Value equality over JSON-shaped data: plain objects and arrays by content, dates by time, anything else by
  * `Object.is`. Store proxies compare through their snapshot, so an equals check never subscribes.
  */
 export function deepEqual(a: unknown, b: unknown): boolean {
