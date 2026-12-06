@@ -32,22 +32,25 @@ function progressFrom(sun: SunReading, now: Date): number | undefined {
   return Math.min(1, Math.max(0, (now.getTime() - from) / span));
 }
 
-export function daylightFrom(sun: SunReading | undefined, now: Date): Daylight {
-  if (sun && (sun.state === "above_horizon" || sun.state === "below_horizon")) {
-    const elevation = sun.elevation;
-    const phase: DaylightPhase =
-      sun.state === "above_horizon"
-        ? "day"
-        : elevation !== undefined && elevation > CIVIL_TWILIGHT
-          ? sun.rising
-            ? "dawn"
-            : "dusk"
-          : "night";
-    const progress = progressFrom(sun, now);
-    return progress === undefined ? { phase } : { phase, progress };
-  }
+function sunPhase(sun: SunReading): DaylightPhase {
+  if (sun.state === "above_horizon") return "day";
+  const twilight = sun.elevation !== undefined && sun.elevation > CIVIL_TWILIGHT;
+  if (!twilight) return "night";
+  return sun.rising ? "dawn" : "dusk";
+}
+
+function clockPhase(now: Date): DaylightPhase {
   const hour = now.getHours();
-  return { phase: hour >= NIGHT_FROM_HOUR || hour < DAY_FROM_HOUR ? "night" : "day" };
+  return hour >= NIGHT_FROM_HOUR || hour < DAY_FROM_HOUR ? "night" : "day";
+}
+
+export function daylightFrom(sun: SunReading | undefined, now: Date): Daylight {
+  if (!sun || (sun.state !== "above_horizon" && sun.state !== "below_horizon")) {
+    return { phase: clockPhase(now) };
+  }
+  const phase = sunPhase(sun);
+  const progress = progressFrom(sun, now);
+  return progress === undefined ? { phase } : { phase, progress };
 }
 
 // oxlint-disable-next-line solid/ssr-module-state -- one shared minute timer, no request data
