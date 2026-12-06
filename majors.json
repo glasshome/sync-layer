@@ -18,11 +18,6 @@
       "what": "Hook semantics"
     },
     {
-      "id": "D-57",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "sync-layer ./host subpath"
-    },
-    {
       "id": "D-58",
       "targets": ["sync-layer@1.0.0"],
       "what": "sync-layer dead names"
@@ -88,11 +83,6 @@
       "what": "whole-home read removal ships behind registry removeIn"
     },
     {
-      "id": "L-W-055",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "Allowlisted widget entry: sync-layer exports, SDK data.ts re-exports, contract host-module map, dash import map"
-    },
-    {
       "id": "L-W-059",
       "targets": ["sync-layer@1.0.0"],
       "what": "Header stops reading `state`, one of two reasons `state` stays exported to widgets; removal not done here"
@@ -101,11 +91,6 @@
       "id": "L-W-090",
       "targets": ["sync-layer@1.0.0"],
       "what": "hassMediaUrl maps absolute http(s) URLs to /ha-proxy/media?url= instead of passing them through"
-    },
-    {
-      "id": "L-W-101",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "Drop claimHostApi; host imports its functions directly"
     },
     {
       "id": "L-W-141",

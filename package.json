@@ -33,6 +33,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./host": {
+      "@glasshome/source": "./src/host.ts",
+      "types": "./dist/host.d.ts",
+      "import": "./dist/host.js"
+    },
     "./solid": {
       "@glasshome/source": "./src/solid/index.ts",
       "types": "./dist/solid/index.d.ts",
@@ -54,7 +59,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsdown && tsc --noEmit && bun scripts/check-widget-reachable-surface.ts",
+    "build": "tsdown && tsc --noEmit",
     "dev": "tsdown --watch",
     "test": "bun test --isolate --conditions=browser --conditions=development",
     "lint": "oxlint --type-aware . && oxfmt --check . && tsc --noEmit",

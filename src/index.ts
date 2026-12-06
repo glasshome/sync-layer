@@ -4,15 +4,7 @@
  * Type-safe, reactive state synchronization layer for Home Assistant
  * Uses SolidJS createStore for reactive state management.
  *
- * THIS ENTRY IS AN ACCESS-CONTROL SURFACE, not an ordinary barrel. The host
- * import map serves it to every untrusted widget bundle, so anything exported
- * here is callable by widget code. Before adding an export, ask who outside
- * this package needs it: in-package callers use relative imports and need
- * nothing here, host-only lifecycle belongs on claimHostApi(), and widget
- * hooks belong on the ./solid subpath. Types are always safe; they carry no
- * authority. scripts/check-widget-reachable-surface.ts guards this, but it is
- * a DENYLIST of known-dangerous names and is blind to any handle invented
- * after it was written — it cannot be relied on to catch a new mistake.
+ * Widget-reachable surface. Host lifecycle lives on ./host, hooks on ./solid.
  *
  * @packageDocumentation
  */
@@ -22,7 +14,6 @@
 // ============================================
 
 export { getConnectionState, isConnected } from "./connection/manager";
-export { registerEntity } from "./connection/subscription-manager";
 export type { SyncLayerConnection } from "./connection/types";
 
 // ============================================
@@ -66,7 +57,6 @@ export type {
 // TYPES
 // ============================================
 
-export type { GlassHomeState } from "./core/store";
 export type {
   AreaId,
   AreaView,
@@ -205,25 +195,3 @@ export type { DemoClockOption, DemoHouseOptions } from "./demo/demo-provider";
 // ============================================
 
 export const VERSION = "0.2.1";
-
-// ============================================
-// HA BRIDGE (worker-backed connection)
-// ============================================
-
-// The bridge lifecycle (attach/detach/connState/reload/createHaBridge) installs
-// and replaces the host's connection, so it is host-only and ships via
-// claimHostApi(). Types and the error class stay: they carry no authority.
-export {
-  BridgeInvalidAuthError,
-  type BridgeConnectOptions,
-  type BridgeEvents,
-  type HaBridge,
-} from "./worker/bridge-client";
-
-// ============================================
-// HOST-ONLY SURFACE (one-shot handoff)
-// ============================================
-
-export { claimHostApi, type HostApi } from "./host-api";
-export type { ConnState, SocketClose } from "./worker/protocol";
-export { runHaBridgeWorker, type WorkerScope } from "./worker/worker-main";

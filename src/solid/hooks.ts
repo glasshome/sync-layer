@@ -21,13 +21,13 @@ import type {
   ConnectionState,
   EntityHistoryData,
   EntityView,
-  GlassHomeState,
   HassEntity,
   StatisticsQueryOptions,
   StatisticValue,
   ForecastType,
   WeatherForecastsData,
 } from "@glasshome/sync-layer";
+import type { GlassHomeState } from "../core/store";
 // Relative, not the package's own entry. Importing values from
 // "@glasshome/sync-layer" here loads a SECOND copy of this package — the store
 // included — so reads and writes hit different singletons. It only ever looked

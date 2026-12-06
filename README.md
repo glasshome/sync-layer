@@ -18,7 +18,7 @@ bun add @glasshome/sync-layer @glasshome/ha-types
 import { entity, entities, callService } from "@glasshome/sync-layer";
 
 // The host app (GlassHome Dash) owns the Home Assistant connection: it runs the
-// worker-backed bridge through claimHostApi(). Widgets only read and call.
+// worker-backed bridge through `@glasshome/sync-layer/host`. Widgets only read and call.
 
 // Query a single entity
 const light = entity("light.living_room").get();
