@@ -1,6 +1,7 @@
 /** Reactive derived entity indices. Each index is grouped once per registry change and shared by
  * every tracked reader (see `core/shared.ts`); treat the returned records as read-only. */
 
+import { KIND_ALIASES } from "@glasshome/widget-contract";
 import type { Accessor } from "solid-js";
 import { deepEqual } from "../core/equal";
 import { createShared } from "../core/shared";
@@ -57,16 +58,21 @@ function groupByLabel(): EntityIdsBy {
 
 function groupByDomainAndKind(): EntityIdsBy {
   const result: EntityIdsBy = {};
-  for (const id of Object.keys(state.entities).sort()) {
+  const mixed = new Set<string>();
+  for (const id of Object.keys(state.entities)) {
     const domain = extractDomain(id);
     if (domain) (result[domain] ??= []).push(id);
+    if (!Object.hasOwn(KIND_ALIASES, domain)) continue;
     const kind = homeAssistantAdapter.kindOf(id);
-    if (kind && kind !== domain) (result[kind] ??= []).push(id);
+    if (!kind || kind === domain) continue;
+    (result[kind] ??= []).push(id);
+    mixed.add(kind);
   }
+  for (const kind of mixed) result[kind]?.sort();
   return result;
 }
 
-/** Entity IDs grouped by domain, sorted; an aliased id is also listed under its kind. */
+/** Entity IDs grouped by domain; an aliased id is also listed under its kind. */
 export const byDomain: Accessor<EntityIdsBy> = sharedIndex(groupByDomainAndKind);
 
 /** Entity IDs grouped by area (via entity registry area_id) */
