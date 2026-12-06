@@ -27,6 +27,15 @@ test("the root carries no host lifecycle", async () => {
     "BridgeInvalidAuthError",
     "registerEntity",
     "attachBridgeToStore",
+    "detachBridgeFromStore",
+    "applyBridgeConnState",
+    "reloadAfterBridgeReconnect",
+    "createHaBridge",
+    "disconnect",
+    "useStore",
+    "loadDemoHouse",
+    "resetDemo",
+    "unloadDemoData",
   ])
     expect(root).not.toHaveProperty(name);
 });
