@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { createManualClock } from "@glasshome/widget-contract/clock";
-import { createRoot, flush } from "solid-js";
+import { createRoot, createSignal, flush } from "solid-js";
 import { type DataSource, installDataSource } from "../core/data-source";
 import { resetStore } from "../core/store";
 import { settle } from "../testing/ha-wire";
 import { isHistoryTracked, trackHistoryLocally, untrackHistoryLocally } from "../history/query";
-import type { EntityHistoryState } from "../history/types";
+import type { EntityHistoryData, EntityHistoryState } from "../history/types";
 import { useHistory } from "./history-hook";
 
 const DAY_START = new Date("2026-12-03T00:00:00Z");
@@ -154,6 +154,97 @@ describe("useHistory", () => {
     await settled();
     expect(view()?.error).toEqual({ kind: "refused" });
     expect(view()?.loading).toBe(false);
+  });
+
+  describe("releasing only accepted trackers", () => {
+    function scripted() {
+      const asks: { settle: (answer: "accept" | "refuse") => void }[] = [];
+      let released = 0;
+      install({
+        trackHistory: () =>
+          new Promise<EntityHistoryData>((resolve, reject) => {
+            asks.push({
+              settle: (answer) =>
+                answer === "accept"
+                  ? resolve({} as EntityHistoryData)
+                  : reject(Object.assign(new Error("refused"), { kind: "refused" })),
+            });
+          }),
+        untrackHistory: () => void released++,
+      });
+      return { asks, released: () => released };
+    }
+    const mountPair = () => {
+      const first = createRoot((d) => {
+        useHistory(() => "sensor.power", { startTime: DAY_START });
+        return d;
+      });
+      const second = createRoot((d) => {
+        useHistory(() => "sensor.power", { startTime: HOUR_START });
+        return d;
+      });
+      flush();
+      return { first, second };
+    };
+
+    test("disposing a refused reader releases nothing the other holds", async () => {
+      const home = scripted();
+      const { first, second } = mountPair();
+      home.asks[0]?.settle("accept");
+      home.asks[1]?.settle("refuse");
+      await settle();
+      second();
+      expect(home.released()).toBe(0);
+      first();
+      expect(home.released()).toBe(1);
+    });
+
+    test("a reader disposed before its refusal arrives releases nothing", async () => {
+      const home = scripted();
+      const { first, second } = mountPair();
+      home.asks[0]?.settle("accept");
+      await settle();
+      second();
+      home.asks[1]?.settle("refuse");
+      await settle();
+      expect(home.released()).toBe(0);
+      first();
+      expect(home.released()).toBe(1);
+    });
+
+    test("a reader disposed before its acceptance releases it when it lands", async () => {
+      const home = scripted();
+      const { first, second } = mountPair();
+      second();
+      home.asks[1]?.settle("accept");
+      await settle();
+      expect(home.released()).toBe(1);
+      first();
+      home.asks[0]?.settle("accept");
+      await settle();
+      expect(home.released()).toBe(2);
+    });
+
+    test("a later accepted track clears the refusal", async () => {
+      const home = scripted();
+      const [start, setStart] = createSignal(HOUR_START);
+      const view = createRoot((d) => {
+        dispose = d;
+        return useHistory(
+          () => "sensor.power",
+          () => ({ startTime: start() }),
+        );
+      });
+      flush();
+      home.asks[0]?.settle("refuse");
+      await settle();
+      expect(view()?.error).toEqual({ kind: "refused" });
+      setStart(DAY_START);
+      flush();
+      home.asks[1]?.settle("accept");
+      await settle();
+      expect(view()?.error).toBeNull();
+    });
   });
 
   test("a failed fetch lands as a kind", async () => {

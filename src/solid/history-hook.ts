@@ -72,18 +72,26 @@ function changeList(
   endMs: Accessor<number | undefined>,
 ): Accessor<HistoryView | undefined> {
   const [refusal, setRefusal] = createSignal<{ id: string; error: WatchError }>();
-  const calls = new Map<string, number>();
+  const holds = new Map<string, { accepted: number; closed: boolean }>();
 
   createEffect(
     () => ({ id: id(), startMs: startMs(), endMs: endMs() }),
     (at) => {
       if (!at.id) return;
-      calls.set(at.id, (calls.get(at.id) ?? 0) + 1);
+      let hold = holds.get(at.id);
+      if (!hold) holds.set(at.id, (hold = { accepted: 0, closed: false }));
+      const mine = hold;
       const end = at.endMs === undefined ? undefined : new Date(at.endMs);
       dataSource()
         .trackHistory(at.id, { startTime: new Date(at.startMs), endTime: end })
         .then(
-          () => {},
+          () => {
+            if (mine.closed) dataSource().untrackHistory(at.id);
+            else {
+              mine.accepted++;
+              if (refusal()?.id === at.id) setRefusal(undefined);
+            }
+          },
           (cause: unknown) => setRefusal({ id: at.id, error: watchError(cause) }),
         );
     },
@@ -91,8 +99,11 @@ function changeList(
   createEffect(id, (held) => {
     if (!held) return;
     return () => {
-      for (let n = calls.get(held) ?? 0; n > 0; n--) dataSource().untrackHistory(held);
-      calls.delete(held);
+      const hold = holds.get(held);
+      if (!hold) return;
+      hold.closed = true;
+      holds.delete(held);
+      for (let n = hold.accepted; n > 0; n--) dataSource().untrackHistory(held);
     };
   });
 
