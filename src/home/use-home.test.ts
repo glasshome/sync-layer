@@ -5,7 +5,7 @@ import { createRenderEffect, createRoot, flush } from "solid-js";
 import { installDataSource } from "../core/data-source";
 import { resetStore, setState } from "../core/store";
 import type { HassEntity } from "../core/types";
-import { HOME_DEFAULTS, useHome } from "./use-home";
+import { type HomeFacts, HOME_DEFAULTS, useHome } from "./use-home";
 
 const clock = createManualClock(new Date(2026, 5, 15, 23, 0).getTime());
 let uninstall: () => void;
@@ -70,14 +70,34 @@ function home() {
   });
 }
 
+function watchDaylight(facts: () => HomeFacts) {
+  let latest: HomeFacts["daylight"] | undefined;
+  createRoot((dispose) => {
+    const previous = disposeRoot;
+    disposeRoot = () => {
+      previous?.();
+      dispose();
+    };
+    createRenderEffect(
+      () => facts().daylight,
+      (value) => {
+        latest = value;
+      },
+    );
+  });
+  flush();
+  return () => latest;
+}
+
 beforeEach(() => {
   clock.setNow(new Date(2026, 5, 15, 23, 0).getTime());
   uninstall = installDataSource({ clock });
 });
 
-afterEach(() => {
+afterEach(async () => {
   disposeRoot?.();
   disposeRoot = undefined;
+  await Promise.resolve();
   uninstall();
   resetStore();
   flush();
@@ -104,11 +124,11 @@ describe("useHome", () => {
   });
 
   test("without sun.sun the clock gives the phase and the minute tick moves it", async () => {
-    const facts = home();
-    expect(facts().daylight).toEqual({ phase: "night" });
+    const daylight = watchDaylight(home());
+    expect(daylight()).toEqual({ phase: "night" });
     await clock.advance(8 * 3_600_000);
     flush();
-    expect(facts().daylight.phase).toBe("day");
+    expect(daylight()?.phase).toBe("day");
   });
 
   test("sun.sun in the store gives the phase", () => {
@@ -135,11 +155,34 @@ describe("useHome", () => {
         }),
       },
     });
-    const facts = home();
-    const before = facts().daylight.progress ?? 0;
+    const daylight = watchDaylight(home());
+    const before = daylight()?.progress ?? 0;
     await clock.advance(30 * 60_000);
     flush();
-    expect(facts().daylight.progress).toBeGreaterThan(before);
+    expect(daylight()?.progress).toBeGreaterThan(before);
+  });
+
+  test("a reader of other facts starts no timer, and daylight's reader stops it on disposal", async () => {
+    const facts = home();
+    createRoot((dispose) => {
+      const previous = disposeRoot;
+      disposeRoot = () => {
+        previous?.();
+        dispose();
+      };
+      createRenderEffect(
+        () => [facts().timeZone, facts().units, facts().currency, facts().connection],
+        () => {},
+      );
+    });
+    flush();
+    expect(clock.pending()).toBe(0);
+    watchDaylight(facts);
+    expect(clock.pending()).toBe(1);
+    disposeRoot?.();
+    disposeRoot = undefined;
+    await Promise.resolve();
+    expect(clock.pending()).toBe(0);
   });
 
   test("areas and area(id) read one list", () => {

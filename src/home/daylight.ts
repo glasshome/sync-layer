@@ -70,7 +70,8 @@ export function holdMinuteTick(): () => void {
   }
   return () => {
     holders--;
-    if (holders === 0) stopTicking();
+    // A reader that reruns on the tick releases and holds again in one turn; the check waits for it.
+    if (holders === 0) queueMicrotask(() => holders === 0 && stopTicking());
   };
 }
 

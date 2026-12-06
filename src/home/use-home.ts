@@ -1,5 +1,5 @@
 import type { Accessor } from "solid-js";
-import { createEffect, createMemo } from "solid-js";
+import { createEffect, createMemo, getOwner, onCleanup } from "solid-js";
 import { registerEntity } from "../connection/subscription-manager";
 import { dataSource } from "../core/data-source";
 import { state } from "../core/store";
@@ -51,10 +51,17 @@ export function useHome(): Accessor<HomeFacts> {
     () => true,
     () => registerEntity(SUN),
   );
-  createEffect(
-    () => true,
-    () => holdMinuteTick(),
-  );
+  const holding = new Set<object>();
+  const holdWhileRead = () => {
+    const owner = getOwner();
+    if (!owner || holding.has(owner)) return;
+    holding.add(owner);
+    const release = holdMinuteTick();
+    onCleanup(() => {
+      holding.delete(owner);
+      release();
+    });
+  };
   const daylight = createMemo<Daylight>(
     () => {
       minuteTick();
@@ -83,6 +90,7 @@ export function useHome(): Accessor<HomeFacts> {
       return connection();
     },
     get daylight() {
+      holdWhileRead();
       return daylight();
     },
     get areas() {
