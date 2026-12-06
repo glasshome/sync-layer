@@ -49,7 +49,9 @@ export function useHome(): Accessor<HomeFacts> {
 
   createEffect(
     () => true,
-    () => registerEntity(SUN),
+    () => {
+      return registerEntity(SUN);
+    },
   );
   const holdWhileRead = () => {
     if (getOwner()) onCleanup(holdMinuteTick());
