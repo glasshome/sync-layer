@@ -33,4 +33,10 @@ export type { EntityCommandRpc } from "./commands/types";
 export type { RawEntityView } from "./core/types";
 export { rawEntityView } from "./entities/views";
 export { homeAssistantAdapter, stateAttribute } from "./home-assistant";
-export { grantsCommand } from "./worker/enforcement";
+export {
+  enforceCommand,
+  enforceServiceCall,
+  grantsCommand,
+  RegistryMirror,
+  type ServiceCallShape,
+} from "./worker/enforcement";

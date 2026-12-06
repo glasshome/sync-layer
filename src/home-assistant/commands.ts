@@ -16,10 +16,14 @@ interface Lowered {
 type Lowering = (value: unknown) => Lowered | undefined;
 
 const MAX_TEXT = 255;
+const MIN_KELVIN = 1_000;
+const MAX_KELVIN = 12_000;
 
 const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
 const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-const isPercent = (v: unknown): v is number => isNumber(v) && v >= 0 && v <= 100;
+const isWithin = (v: unknown, min: number, max: number): v is number =>
+  isNumber(v) && v >= min && v <= max;
+const isPercent = (v: unknown): v is number => isWithin(v, 0, 100);
 const isText = (v: unknown): v is string =>
   typeof v === "string" && v.length > 0 && v.length <= MAX_TEXT;
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -145,12 +149,14 @@ const LOWERING = {
   value: { number: numberTo("set_value", "value") },
   color: {
     light: (v) =>
-      isRecord(v) && isNumber(v.h) && isNumber(v.s)
+      isRecord(v) && isWithin(v.h, 0, 360) && isWithin(v.s, 0, 100)
         ? call("turn_on", { hs_color: [v.h, v.s] })
         : undefined,
   },
   colorTemp: {
-    light: numberTo("turn_on", "color_temp_kelvin", (v): v is number => isNumber(v) && v > 0),
+    light: numberTo("turn_on", "color_temp_kelvin", (v): v is number =>
+      isWithin(v, MIN_KELVIN, MAX_KELVIN),
+    ),
   },
   effect: { light: textTo("turn_on", "effect") },
   mode: {

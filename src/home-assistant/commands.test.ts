@@ -136,6 +136,29 @@ describe("lowering a command to Home Assistant services", () => {
     ]);
   });
 
+  test("colour and kelvin lower inside their spans", () => {
+    expect(
+      lower({ kind: "light", command: "color", entityIds: ["light.a"], value: { h: 360, s: 0 } }),
+    ).toEqual([
+      {
+        domain: "light",
+        service: "turn_on",
+        data: { hs_color: [360, 0] },
+        target: { entity_id: ["light.a"] },
+      },
+    ]);
+    expect(
+      lower({ kind: "light", command: "colorTemp", entityIds: ["light.a"], value: 2700 }),
+    ).toEqual([
+      {
+        domain: "light",
+        service: "turn_on",
+        data: { color_temp_kelvin: 2700 },
+        target: { entity_id: ["light.a"] },
+      },
+    ]);
+  });
+
   test("a value the word does not take, or an entity of another kind, lowers to nothing", () => {
     const unsupported = { kind: "unsupported" } as const;
     expect(lower({ kind: "light", command: "level", entityIds: ["light.a"], value: "40" })).toEqual(
@@ -165,6 +188,23 @@ describe("lowering a command to Home Assistant services", () => {
         entityIds: ["media_player.den"],
         value: "x",
       }),
+    ).toEqual(unsupported);
+    for (const value of [
+      { h: 400, s: 50 },
+      { h: 30, s: 101 },
+      { h: -1, s: 0 },
+    ]) {
+      expect(lower({ kind: "light", command: "color", entityIds: ["light.a"], value })).toEqual(
+        unsupported,
+      );
+    }
+    for (const value of [0, 500, 20_000, Number.POSITIVE_INFINITY]) {
+      expect(lower({ kind: "light", command: "colorTemp", entityIds: ["light.a"], value })).toEqual(
+        unsupported,
+      );
+    }
+    expect(
+      lower({ kind: "number", command: "value", entityIds: ["number.limit"], value: Number.NaN }),
     ).toEqual(unsupported);
   });
 });

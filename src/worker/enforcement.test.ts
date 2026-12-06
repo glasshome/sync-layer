@@ -422,6 +422,28 @@ describe("enforceCommand", () => {
     ).toBe(true);
   });
 
+  test("a function grant on the kind plus a grant on the helper's own prefix allows the helper", () => {
+    // Integration clause: an input_boolean grant already allows these calls on ./hass, so nothing escalates.
+    expect(
+      enforceCommand(
+        [
+          { domain: "switch", access: "control" },
+          { domain: "input_boolean", access: "control" },
+        ],
+        power("switch", ["input_boolean.guest"]),
+      ).allowed,
+    ).toBe(true);
+    expect(
+      enforceCommand(
+        [
+          { domain: "switch", access: "control" },
+          { domain: "input_boolean", access: "control", services: ["turn_on"] },
+        ],
+        power("switch", ["input_boolean.guest"]),
+      ).allowed,
+    ).toBe(false);
+  });
+
   test("an entity of another kind refuses before anything lowers", () => {
     const verdict = enforceCommand(
       [

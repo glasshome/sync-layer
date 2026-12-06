@@ -69,7 +69,7 @@ export interface HassEntity {
   entity_id: EntityId;
   /** Current state value (e.g., "on", "off", "23.5") */
   state: string;
-  /** Entity attributes (brightness, temperature, etc.) */
+  /** Entity attributes, as Home Assistant sends them */
   // oxlint-disable-next-line typescript/no-explicit-any -- Home Assistant attributes are open; widgets read them only through widget-sdk/hass
   attributes: Record<string, any>;
   /** ISO 8601 timestamp of last state change */
