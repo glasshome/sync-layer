@@ -18,9 +18,7 @@ export type {
   EntityDomain,
   EntityId,
   EntityView,
-  HassEntity,
 } from "./core/types";
-export { extractDomain } from "./core/types";
 
 // ============================================
 // STORE ACCESS

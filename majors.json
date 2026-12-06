@@ -23,11 +23,6 @@
       "what": "sync-layer dead names"
     },
     {
-      "id": "D-60",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "Entity types declared once"
-    },
-    {
       "id": "D-62",
       "targets": ["sync-layer@1.0.0"],
       "what": "sync-layer package metadata"
@@ -43,16 +38,6 @@
       "what": "`getForecasts`, `trackEntityHistory`, `untrackEntityHistory`; `useForecast` with optional types"
     },
     {
-      "id": "L-C-049",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "`HassEntity.attributes` is `any`, \"tighten in 2.0\""
-    },
-    {
-      "id": "L-C-053",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "entity types \"should be moved to @glasshome/ha-types\""
-    },
-    {
       "id": "L-W-051",
       "targets": ["sync-layer@1.0.0"],
       "what": "whole-home read removal ships behind registry removeIn"
@@ -66,11 +51,6 @@
       "id": "L-W-090",
       "targets": ["sync-layer@1.0.0"],
       "what": "hassMediaUrl maps absolute http(s) URLs to /ha-proxy/media?url= instead of passing them through"
-    },
-    {
-      "id": "L-W-141",
-      "targets": ["sync-layer@1.0.0", "widget-sdk@2.0.0"],
-      "what": "EntityView.translationKey (string or null) stays optional so an older host sync-layer falls back to device class"
     },
     {
       "id": "L-W-214",
@@ -96,11 +76,6 @@
       "id": "L-W-218",
       "targets": ["sync-layer@1.0.0"],
       "what": "sync-layer history makes a new capped markRaw array per append; useEntityHistory reads timeline by identity"
-    },
-    {
-      "id": "L-W-230",
-      "targets": ["sync-layer@1.0.0", "widget-sdk@2.0.0"],
-      "what": "Decide whether null friendly_name, icon, device_class, unit_of_measurement is visible in EntityView resolved fields"
     }
   ]
 }

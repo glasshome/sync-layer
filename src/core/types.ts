@@ -4,8 +4,6 @@
  * This file defines types that are:
  * 1. **Used from ha-types**: WebSocket commands, events, registry entries
  * 2. **Runtime data structures**: Entity states, device/area/floor/label registries
- *    (These should eventually be moved to ha-types but are defined here for now
- *    as ha-types currently only has WebSocket command types)
  * 3. **Sync-layer specific**: EntityView, views
  *
  * @packageDocumentation
@@ -50,8 +48,6 @@ export type LabelId = string;
 // ============================================
 // ENTITY STATE (Runtime Data Structures)
 // ============================================
-// TODO: These should be moved to @glasshome/ha-types
-// Currently ha-types only has WebSocket command types, not response data structures
 
 /**
  * Runtime entity state from Home Assistant
@@ -65,8 +61,7 @@ export interface HassEntity {
   /** Current state value (e.g., "on", "off", "23.5") */
   state: string;
   /** Entity attributes (brightness, temperature, etc.) */
-  // major: L-C-049
-  // oxlint-disable-next-line typescript/no-explicit-any -- public signature; tighten in 2.0
+  // oxlint-disable-next-line typescript/no-explicit-any -- HA attribute bag
   attributes: Record<string, any>;
   /** ISO 8601 timestamp of last state change */
   last_changed: string;
@@ -150,7 +145,6 @@ export interface LabelRegistryEntry {
 // ============================================
 // STATISTICS (Runtime Data Structures)
 // ============================================
-// TODO: These should be moved to @glasshome/ha-types
 
 /**
  * Statistics metadata
