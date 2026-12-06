@@ -236,7 +236,7 @@ function otherView(raw: RawEntityView): OtherEntityView {
   return view;
 }
 
-/** The view in GlassHome words, read from Home Assistant's raw view. */
+/** The view in GlassHome words, read from Home Assistant's raw view. A helper or script read as a kind is also on while its own state reads on (a running script). */
 export function toEntityView(raw: RawEntityView, home: ViewFacts = {}): EntityView {
   const kind = kindOf(raw.id);
   if (kind === undefined) return otherView(raw);
@@ -246,7 +246,7 @@ export function toEntityView(raw: RawEntityView, home: ViewFacts = {}): EntityVi
     ...base,
     kind,
     state: reading,
-    on: isOn(kind, reading, base.reach),
+    on: isOn(kind, reading, base.reach) || (raw.domain !== kind && reading === "on"),
     deviceClass: deviceClassOf(kind, raw.deviceClass) as KindEntityView<Kind>["deviceClass"],
     ...(Object.hasOwn(READERS, kind) ? READERS[kind]?.(a, reading) : undefined),
     ...abilitiesOf(

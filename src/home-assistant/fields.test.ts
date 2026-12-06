@@ -121,6 +121,13 @@ describe("the typed view", () => {
     expect(v).not.toHaveProperty("live");
   });
 
+  test("a script reads as a scene and is on while it runs", () => {
+    const running = homeAssistantAdapter.toEntityView(raw("script.night", "on", {}));
+    expect([running.kind, running.on]).toEqual(["scene", true]);
+    expect(homeAssistantAdapter.toEntityView(raw("script.night", "off", {})).on).toBe(false);
+    expect(homeAssistantAdapter.toEntityView(raw("scene.evening", "on", {})).on).toBe(false);
+  });
+
   test("players, cameras, weather, fans and lamps carry the fields R-54 adds", () => {
     const player = homeAssistantAdapter.toEntityView(
       raw("media_player.den", "playing", {
