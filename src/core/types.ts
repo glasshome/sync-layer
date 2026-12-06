@@ -10,7 +10,14 @@
  */
 
 import type { AreaEntry, DeviceEntry, EntityCategory } from "@glasshome/ha-types";
-import type { CommandOf, DeviceClassOf, Kind, Reach, StateOf } from "@glasshome/widget-contract";
+import type {
+  Command,
+  CommandOf,
+  DeviceClassOf,
+  Kind,
+  Reach,
+  StateOf,
+} from "@glasshome/widget-contract";
 
 // ============================================
 // BASIC TYPES
@@ -246,8 +253,8 @@ export interface RawEntityView {
 /** A numeric span a ranged command takes. */
 export type CommandRange = { min: number; max: number; step: number };
 
-/** What a widget reads of one entity, in GlassHome words; `state` is null with no reading, and `reach` says whether the home can reach the device. */
-export type EntityView<K extends Kind = Kind> = {
+/** What a widget reads of one entity of kind K, in GlassHome words; `state` is null with no reading, and `reach` says whether the home can reach the device. */
+export type KindEntityView<K extends Kind> = {
   id: EntityId;
   kind: K;
   state: StateOf<K> | null;
@@ -314,6 +321,25 @@ export type EntityView<K extends Kind = Kind> = {
   options: Readonly<Partial<Record<CommandOf<K>, readonly string[]>>>;
   range: Readonly<Partial<Record<CommandOf<K>, CommandRange>>>;
 };
+
+/** An entity of no GlassHome kind (a Home Assistant automation or helper): its own domain word, never on, no command. */
+export type OtherEntityView = Omit<
+  KindEntityView<Kind>,
+  "kind" | "state" | "on" | "deviceClass" | "can" | "options" | "range"
+> & {
+  kind: string;
+  state: string | null;
+  on: false;
+  deviceClass: null;
+  can: Readonly<Partial<Record<Command, never>>>;
+  options: Readonly<Partial<Record<Command, never>>>;
+  range: Readonly<Partial<Record<Command, never>>>;
+};
+
+/** One entity's view: of kind K, or with no kind argument any entity, one of no kind included. */
+export type EntityView<K extends Kind = Kind> = [Kind] extends [K]
+  ? KindEntityView<Kind> | OtherEntityView
+  : KindEntityView<K>;
 
 /** What `field.entities(kind)` stores: entity ids of one kind. */
 export type EntityList<K extends Kind> = readonly string[] & { readonly __kind?: K };

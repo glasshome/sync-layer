@@ -4,7 +4,8 @@ import { deepEqual } from "../core/equal";
 import { state } from "../core/store";
 import type { AreaId, EntityId, EntityView, HassEntity, RawEntityView } from "../core/types";
 import { rawEntityViewOf } from "../home-assistant/fields";
-import { toEntityView } from "../home-assistant/view";
+import { homeAssistantAdapter } from "../home-assistant";
+import { toEntityView, type ViewFacts } from "../home-assistant/view";
 
 const rawViews = new WeakMap<EntityView, () => RawEntityView>();
 
@@ -14,8 +15,17 @@ function areaIdOf(registry: EntityRegistryEntry | undefined): AreaId | null {
   return state.devices[registry.device_id]?.area_id ?? null;
 }
 
+const SETPOINT_IN_DEGREES = new Set(["climate", "water_heater"]);
+
+/** Only a thermostat's step reads the home's unit, so no other view tracks the home's config. */
+function viewFactsOf(raw: RawEntityView): ViewFacts {
+  const kind = homeAssistantAdapter.kindOf(raw.id);
+  if (kind === undefined || !SETPOINT_IN_DEGREES.has(kind)) return {};
+  return { fahrenheit: state.config?.unit_system?.temperature?.includes("F") ?? false };
+}
+
 function viewOf(raw: RawEntityView, later: () => RawEntityView = () => raw): EntityView {
-  const view = toEntityView(raw);
+  const view = toEntityView(raw, viewFactsOf(raw));
   rawViews.set(view, later);
   return view;
 }

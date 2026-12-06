@@ -29,9 +29,11 @@ export { callService } from "./commands/service";
 export { installDataSource } from "./core/data-source";
 export type { DataSource } from "./core/data-source";
 export { homeAssistantSource } from "./home-assistant/source";
-export type { EntityCommandRpc } from "./commands/types";
+export type { CommandFacts, EntityCommandRpc } from "./commands/types";
+export { withCommandFacts } from "./home-assistant/command-facts";
 export type { RawEntityView } from "./core/types";
 export { rawEntityView } from "./entities/views";
+export { getRawEntityView, rawEntityData } from "./solid/raw-entity-data";
 export { homeAssistantAdapter, stateAttribute } from "./home-assistant";
 export {
   enforceCommand,

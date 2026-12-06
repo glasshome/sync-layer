@@ -34,4 +34,12 @@ export type EntityCommandRpc = {
   command: Command;
   entityIds: readonly string[];
   value?: unknown;
+  /** What the host reads of the targets before lowering; a widget's own value is replaced. */
+  facts?: CommandFacts;
+};
+
+/** Covers whose slats only open and close, and covers whose slats can stop. */
+export type CommandFacts = {
+  steppedTilt?: readonly string[];
+  stopsTilt?: readonly string[];
 };

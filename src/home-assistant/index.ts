@@ -7,14 +7,14 @@ import type { HassEntity } from "../core/types";
 import type { SunReading } from "../home/daylight";
 import { sunReading } from "./fields";
 import { kindOf, readState } from "./reading";
-import { toEntityView } from "./view";
+import { type ViewFacts, toEntityView } from "./view";
 
 export { stateAttribute } from "./fields";
 
 export const homeAssistantAdapter: {
   kindOf(id: string): Kind | undefined;
   readState(state: string): { state: string | null; reach: Reach };
-  toEntityView(raw: RawEntityView): EntityView;
+  toEntityView(raw: RawEntityView, home?: ViewFacts): EntityView;
   lowerCommand(rpc: EntityCommandRpc): readonly ServiceCallShape[] | typeof UNSUPPORTED;
   sunReading(row: HassEntity | undefined): SunReading | undefined;
   commandDeadlineMs: number;

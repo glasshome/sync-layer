@@ -211,4 +211,30 @@ describe("worker command route", () => {
     expect(reply).toMatchObject({ id: 4, ok: false, code: "UNSUPPORTED" });
     expect(calls).toEqual([]);
   });
+
+  test("the host's facts choose the stepped slat service", async () => {
+    calls.length = 0;
+    const { ask, close } = await widget([{ domain: "cover", access: "control" }]);
+    const reply = await ask({
+      id: 5,
+      rpc: {
+        kind: "cover",
+        command: "tilt",
+        entityIds: ["cover.blind"],
+        value: 0,
+        facts: { steppedTilt: ["cover.blind"], stopsTilt: "not a list" },
+      },
+    });
+    close();
+    expect(reply).toEqual({ id: 5, ok: true });
+    expect(calls).toEqual([
+      {
+        type: "call_service",
+        domain: "cover",
+        service: "close_cover_tilt",
+        service_data: {},
+        target: { entity_id: ["cover.blind"] },
+      },
+    ]);
+  });
 });

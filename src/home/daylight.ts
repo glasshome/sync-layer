@@ -5,7 +5,7 @@ import { dataSource, onClockChange } from "../core/data-source";
 
 export type DaylightPhase = "day" | "dusk" | "night" | "dawn";
 
-/** `progress` runs 0..1 through the day (sunrise to sunset) while the sun is up, else through the night; absent without the sun's rising and setting times. */
+/** `progress` runs 0..1 through the day (sunrise to sunset, or 07:00 to 20:00 on the clock) while it is day, else through the night; absent when the sun gives no rising and setting times. */
 export type Daylight = { phase: DaylightPhase; progress?: number };
 
 export type SunReading = {
@@ -40,14 +40,21 @@ function sunPhase(sun: SunReading): DaylightPhase {
   return sun.rising ? "dawn" : "dusk";
 }
 
-function clockPhase(now: Date, timeZone: string | undefined): DaylightPhase {
-  const hour = zonedTime(now, timeZone).hour;
-  return hour >= NIGHT_FROM_HOUR || hour < DAY_FROM_HOUR ? "night" : "day";
+const DAY_HOURS = NIGHT_FROM_HOUR - DAY_FROM_HOUR;
+
+function clockDaylight(now: Date, timeZone: string | undefined): Daylight {
+  const { hour, minute } = zonedTime(now, timeZone);
+  const at = hour + minute / 60;
+  if (at >= DAY_FROM_HOUR && at < NIGHT_FROM_HOUR) {
+    return { phase: "day", progress: (at - DAY_FROM_HOUR) / DAY_HOURS };
+  }
+  const intoNight = (at - NIGHT_FROM_HOUR + 24) % 24;
+  return { phase: "night", progress: intoNight / (24 - DAY_HOURS) };
 }
 
 export function daylightFrom(sun: SunReading | undefined, now: Date, timeZone?: string): Daylight {
   if (!sun || (sun.state !== "above_horizon" && sun.state !== "below_horizon")) {
-    return { phase: clockPhase(now, timeZone) };
+    return clockDaylight(now, timeZone);
   }
   const phase = sunPhase(sun);
   const progress = progressFrom(sun, now);

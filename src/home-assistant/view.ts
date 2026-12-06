@@ -1,12 +1,11 @@
 import { DEVICE_CLASSES, type Kind } from "@glasshome/widget-contract";
-import type { EntityView, RawEntityView } from "../core/types";
+import type { EntityView, KindEntityView, OtherEntityView, RawEntityView } from "../core/types";
 import { abilitiesOf } from "./abilities";
 import { type Attributes, defined, flag, kelvinOf, num, text, texts } from "./attributes";
-import { state } from "../core/store";
 import { hassMediaUrl } from "./media-url";
 import { isOn, kindOf, readState } from "./reading";
 
-type Fields = Partial<EntityView>;
+type Fields = Partial<KindEntityView<Kind>>;
 type Reader = (a: Attributes, state: string | null) => Fields;
 
 const BRIGHTNESS_FULL = 255;
@@ -157,9 +156,8 @@ const READERS: { readonly [K in Kind]?: Reader } = {
 };
 
 function deviceClassOf(kind: Kind, value: string | null | undefined): string | null {
-  const known: readonly string[] | undefined = (
-    DEVICE_CLASSES as Readonly<Record<string, readonly string[]>>
-  )[kind];
+  const classes: Readonly<Record<string, readonly string[]>> = DEVICE_CLASSES;
+  const known = Object.hasOwn(classes, kind) ? classes[kind] : undefined;
   return value && known?.includes(value) ? value : null;
 }
 
@@ -171,7 +169,12 @@ function snapshotPath(id: string, a: Attributes): string | undefined {
   return token === undefined ? undefined : `/api/camera_proxy/${id}?token=${token}`;
 }
 
-function addLoadables(view: Fields, kind: Kind, id: string, a: Attributes): void {
+function addLoadables(
+  view: Fields | OtherEntityView,
+  kind: Kind | undefined,
+  id: string,
+  a: Attributes,
+): void {
   const picture = text(a.entity_picture);
   if (picture !== undefined) {
     Object.defineProperty(view, "picture", { enumerable: true, get: () => hassMediaUrl(picture) });
@@ -185,39 +188,74 @@ function addLoadables(view: Fields, kind: Kind, id: string, a: Attributes): void
   });
 }
 
-/** The view in GlassHome words, read from Home Assistant's raw view. */
-export function toEntityView(raw: RawEntityView): EntityView {
-  // An id with no kind keeps its own prefix, so `./hass` readers still reach its raw view.
-  const kind = kindOf(raw.id) ?? (raw.domain as Kind);
-  const a: Attributes = raw.attributes;
+/** What the home knows beside the entity's own records, read only for the kinds that use it. */
+export type ViewFacts = { fahrenheit?: boolean };
+
+const NO_COMMANDS = Object.freeze({});
+
+function baseOf(raw: RawEntityView) {
   const { state: reading, reach } = readState(raw.state);
-  const view: Fields = {
+  return {
     id: raw.id,
-    kind,
-    state: reading,
+    reading,
     reach,
-    on: isOn(kind, reading, reach),
     name: raw.name,
     friendlyName: raw.friendlyName,
     areaId: raw.areaId,
     deviceId: raw.deviceId,
     icon: raw.icon,
-    deviceClass: deviceClassOf(kind, raw.deviceClass) as EntityView["deviceClass"],
     unitOfMeasurement: raw.unitOfMeasurement ?? null,
     lastChanged: raw.lastChanged,
     lastUpdated: raw.lastUpdated,
     labels: raw.labels,
     aliases: raw.aliases,
-    ...READERS[kind]?.(a, reading),
+  };
+}
+
+function finish(view: Fields | OtherEntityView, kind: Kind | undefined, raw: RawEntityView): void {
+  const a: Attributes = raw.attributes;
+  const battery = num(a.battery_level);
+  if (battery !== undefined) view.battery = battery;
+  addLoadables(view, kind, raw.id, a);
+}
+
+/** An id of no kind keeps its own domain word, so `./hass` readers still reach its raw view. */
+function otherView(raw: RawEntityView): OtherEntityView {
+  const { reading, ...base } = baseOf(raw);
+  const view: OtherEntityView = {
+    ...base,
+    kind: raw.domain,
+    state: reading,
+    on: false,
+    deviceClass: null,
+    can: NO_COMMANDS,
+    options: NO_COMMANDS,
+    range: NO_COMMANDS,
+  };
+  finish(view, undefined, raw);
+  return view;
+}
+
+/** The view in GlassHome words, read from Home Assistant's raw view. */
+export function toEntityView(raw: RawEntityView, home: ViewFacts = {}): EntityView {
+  const kind = kindOf(raw.id);
+  if (kind === undefined) return otherView(raw);
+  const a: Attributes = raw.attributes;
+  const { reading, ...base } = baseOf(raw);
+  const view: Fields = {
+    ...base,
+    kind,
+    state: reading,
+    on: isOn(kind, reading, base.reach),
+    deviceClass: deviceClassOf(kind, raw.deviceClass) as KindEntityView<Kind>["deviceClass"],
+    ...(Object.hasOwn(READERS, kind) ? READERS[kind]?.(a, reading) : undefined),
     ...abilitiesOf(
       kind,
       a,
       raw.supportedFeatures ?? num(a.supported_features) ?? 0,
-      state.config?.unit_system?.temperature?.includes("F") ?? false,
+      home.fahrenheit ?? false,
     ),
   };
-  const battery = num(a.battery_level);
-  if (battery !== undefined) view.battery = battery;
-  addLoadables(view, kind, raw.id, a);
+  finish(view, kind, raw);
   return view as EntityView;
 }

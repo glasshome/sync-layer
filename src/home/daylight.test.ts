@@ -39,8 +39,11 @@ describe("daylightFrom without the sun", () => {
     expect(daylightFrom(undefined, at(7)).phase).toBe("day");
     expect(daylightFrom(undefined, at(19)).phase).toBe("day");
   });
-  test("carries no progress", () => {
-    expect(daylightFrom(undefined, at(12))).toEqual({ phase: "day" });
+  test("runs its progress on the clock, 07:00 to 20:00 by day", () => {
+    const sharp = (hour: number) => new Date(2026, 5, 15, hour, 0);
+    expect(daylightFrom(undefined, sharp(7))).toEqual({ phase: "day", progress: 0 });
+    expect(daylightFrom(undefined, sharp(20))).toEqual({ phase: "night", progress: 0 });
+    expect(daylightFrom(undefined, at(13)).progress).toBeCloseTo(0.5, 5);
   });
 });
 
@@ -68,6 +71,5 @@ describe("daylightFrom progress", () => {
     expect(
       daylightFrom({ state: "above_horizon", elevation: 30 }, at(12)).progress,
     ).toBeUndefined();
-    expect(daylightFrom(undefined, at(12)).progress).toBeUndefined();
   });
 });

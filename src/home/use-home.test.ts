@@ -125,7 +125,11 @@ describe("useHome", () => {
 
   test("without sun.sun the clock gives the phase and the minute tick moves it", async () => {
     const daylight = watchDaylight(home());
-    expect(daylight()).toEqual({ phase: "night" });
+    expect(daylight()).toEqual({ phase: "night", progress: expect.any(Number) });
+    const before = daylight()?.progress ?? 0;
+    await clock.advance(60_000);
+    flush();
+    expect(daylight()?.progress).toBeGreaterThan(before);
     await clock.advance(8 * 3_600_000);
     flush();
     expect(daylight()?.phase).toBe("day");
@@ -187,7 +191,7 @@ describe("useHome", () => {
 
   test("a first read long after the home was made sees the clock now", async () => {
     const facts = home();
-    expect(facts().daylight).toEqual({ phase: "night" });
+    expect(facts().daylight).toEqual({ phase: "night", progress: expect.any(Number) });
     clock.setNow(new Date(2026, 5, 16, 10, 0).getTime());
     expect(watchDaylight(facts)()?.phase).toBe("day");
   });
@@ -233,7 +237,7 @@ describe("useHome", () => {
 
   test("the clock phase reads the hour in the home's zone", () => {
     seed({ config: { time_zone: "Asia/Tokyo" } });
-    expect(watchDaylight(home())()).toEqual({ phase: "day" });
+    expect(watchDaylight(home())()).toEqual({ phase: "day", progress: expect.any(Number) });
   });
 
   test("time of an unparseable value reads the clock's now", () => {

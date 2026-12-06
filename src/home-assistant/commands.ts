@@ -184,6 +184,49 @@ function rowFor(command: string, kind: string): Lowering | undefined {
   return Object.hasOwn(rows, kind) ? rows[kind] : undefined;
 }
 
+const steppedTilt: Lowering = (v) =>
+  v === 0 ? call("close_cover_tilt") : v === 100 ? call("open_cover_tilt") : undefined;
+
+/** The lowered forms of one command: a cover whose slats only open and close takes the stepped form, and a stop also stops slats that can stop. */
+function partsOf(
+  rpc: EntityCommandRpc,
+  row: Lowering,
+): { ids: readonly string[]; lowered: Lowered }[] | undefined {
+  const facts = rpc.facts ?? {};
+  const isIn = (list: readonly string[] | undefined) => (id: string) => list?.includes(id) ?? false;
+  const stepped = rpc.command === "tilt" ? rpc.entityIds.filter(isIn(facts.steppedTilt)) : [];
+  const rest = rpc.entityIds.filter((id) => !stepped.includes(id));
+  const groups: { ids: readonly string[]; lower: Lowering }[] = [
+    { ids: rest, lower: row },
+    { ids: stepped, lower: steppedTilt },
+  ];
+  if (rpc.command === "stop" && rpc.kind === "cover") {
+    groups.push({
+      ids: rpc.entityIds.filter(isIn(facts.stopsTilt)),
+      lower: bare("stop_cover_tilt"),
+    });
+  }
+  const parts: { ids: readonly string[]; lowered: Lowered }[] = [];
+  for (const { ids, lower } of groups) {
+    if (ids.length === 0) continue;
+    const lowered = lower(rpc.value);
+    if (!lowered) return undefined;
+    parts.push({ ids, lowered });
+  }
+  return parts;
+}
+
+function byPrefix(ids: readonly string[]): Map<string, string[]> {
+  const groups = new Map<string, string[]>();
+  for (const id of ids) {
+    const prefix = ENTITY_ID_PATTERN.exec(id)?.groups?.prefix ?? "";
+    const held = groups.get(prefix);
+    if (held) held.push(id);
+    else groups.set(prefix, [id]);
+  }
+  return groups;
+}
+
 /** Each id lowers under its own prefix, so a helper read as a kind keeps its own services. */
 export function lowerCommand(
   rpc: EntityCommandRpc,
@@ -191,20 +234,15 @@ export function lowerCommand(
 ): readonly ServiceCallShape[] | typeof UNSUPPORTED {
   const row = rowFor(rpc.command, rpc.kind);
   if (!row || rpc.entityIds.length === 0) return UNSUPPORTED;
-  const byPrefix = new Map<string, string[]>();
-  for (const id of rpc.entityIds) {
-    const prefix = ENTITY_ID_PATTERN.exec(id)?.groups?.prefix;
-    if (prefix === undefined || kindOf(id) !== rpc.kind) return UNSUPPORTED;
-    const ids = byPrefix.get(prefix);
-    if (ids) ids.push(id);
-    else byPrefix.set(prefix, [id]);
-  }
-  const lowered = row(rpc.value);
-  if (!lowered) return UNSUPPORTED;
-  return [...byPrefix].map(([domain, ids]) => ({
-    domain,
-    service: lowered.service,
-    ...(lowered.data ? { data: { ...lowered.data } } : {}),
-    target: { entity_id: ids },
-  }));
+  if (rpc.entityIds.some((id) => kindOf(id) !== rpc.kind)) return UNSUPPORTED;
+  const parts = partsOf(rpc, row);
+  if (!parts) return UNSUPPORTED;
+  return parts.flatMap(({ ids, lowered }) =>
+    [...byPrefix(ids)].map(([domain, held]) => ({
+      domain,
+      service: lowered.service,
+      ...(lowered.data ? { data: { ...lowered.data } } : {}),
+      target: { entity_id: held },
+    })),
+  );
 }

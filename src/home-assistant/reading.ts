@@ -23,8 +23,12 @@ export function readState(state: string): { state: string | null; reach: Reach }
 /** A kind with no row is never on; a `{ except }` row is on for any state outside it. */
 export function isOn(kind: Kind, state: string | null, reach: Reach): boolean {
   if (reach === "offline" || state === null) return false;
-  const row: readonly string[] | { readonly except: readonly string[] } | undefined =
-    ON_MEANING[kind];
+  const row: readonly string[] | { readonly except: readonly string[] } | undefined = Object.hasOwn(
+    ON_MEANING,
+    kind,
+  )
+    ? ON_MEANING[kind]
+    : undefined;
   if (row === undefined) return false;
   return "except" in row ? !row.except.includes(state) : row.includes(state);
 }

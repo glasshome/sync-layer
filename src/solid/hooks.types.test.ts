@@ -1,7 +1,7 @@
 import { expect, expectTypeOf, test } from "bun:test";
 import type { Accessor } from "solid-js";
 import type { StateOf } from "@glasshome/widget-contract";
-import type { EntityList, EntityRef, EntityView, WatchError } from "../core/types";
+import type { EntityList, EntityRef, EntityView, OtherEntityView, WatchError } from "../core/types";
 import type { CalendarEventsData } from "../calendar/types";
 import type { WeatherForecastsData } from "../weather/types";
 import {
@@ -61,7 +61,11 @@ function viewChecks() {
   >();
   expectTypeOf(useEntities(() => lamps)).toEqualTypeOf<Accessor<readonly EntityView<"light">[]>>();
   expectTypeOf(useEntity(() => "light.kitchen")).toEqualTypeOf<Accessor<EntityView | undefined>>();
-  expectTypeOf(useEntity("light.kitchen")).toEqualTypeOf<Accessor<EntityView | undefined>>();
+  // @ts-expect-error a bare id is wrapped in an accessor (migrate C-entity-target)
+  useEntity("light.kitchen");
+  expectTypeOf<EntityView["kind"]>().toEqualTypeOf<string>();
+  expectTypeOf<EntityView<"light">["kind"]>().toEqualTypeOf<"light">();
+  expectTypeOf<Extract<EntityView, { on: false }>>().toMatchTypeOf<OtherEntityView>();
 }
 
 test("the hook types hold", () => {

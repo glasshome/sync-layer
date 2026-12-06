@@ -237,3 +237,46 @@ describe("the adapter's reads", () => {
     expect(stateAttribute("water_heater", "mode")).toBeUndefined();
   });
 });
+
+describe("covers whose slats only open and close", () => {
+  test("tilt lowers to close or open the slats when the host says there is no tilt position", () => {
+    const facts = { steppedTilt: ["cover.blind"] };
+    const blind = (value: number) =>
+      lower({ kind: "cover", command: "tilt", entityIds: ["cover.blind"], value, facts });
+    expect(blind(0)).toEqual([
+      { domain: "cover", service: "close_cover_tilt", target: { entity_id: ["cover.blind"] } },
+    ]);
+    expect(blind(100)).toEqual([
+      { domain: "cover", service: "open_cover_tilt", target: { entity_id: ["cover.blind"] } },
+    ]);
+    expect(blind(40)).toEqual({ kind: "unsupported" });
+    expect(
+      lower({ kind: "cover", command: "tilt", entityIds: ["cover.shade"], value: 40, facts }),
+    ).toEqual([
+      {
+        domain: "cover",
+        service: "set_cover_tilt_position",
+        data: { tilt_position: 40 },
+        target: { entity_id: ["cover.shade"] },
+      },
+    ]);
+  });
+
+  test("stop also stops slats that can stop", () => {
+    expect(
+      lower({
+        kind: "cover",
+        command: "stop",
+        entityIds: ["cover.blind", "cover.gate"],
+        facts: { stopsTilt: ["cover.blind"] },
+      }),
+    ).toEqual([
+      {
+        domain: "cover",
+        service: "stop_cover",
+        target: { entity_id: ["cover.blind", "cover.gate"] },
+      },
+      { domain: "cover", service: "stop_cover_tilt", target: { entity_id: ["cover.blind"] } },
+    ]);
+  });
+});

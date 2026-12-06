@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { flush } from "solid-js";
 import { resetStore, setState } from "../core/store";
 import type { HassEntity } from "../core/types";
-import { buildEntityView, rawEntityView } from "../entities/views";
+import { buildEntityView, getEntityView, rawEntityView } from "../entities/views";
 import { rawEntityViewOf } from "./fields";
 import { homeAssistantAdapter } from "./index";
 import { hassMediaUrl } from "./media-url";
@@ -129,6 +129,7 @@ describe("the typed view", () => {
         repeat: "all",
         sound_mode: "Movie",
         sound_mode_list: ["Movie", "Music"],
+        supported_features: 65536,
         media_position: 42,
         media_position_updated_at: "2026-12-05T10:00:00Z",
       }),
@@ -201,16 +202,71 @@ describe("the typed view", () => {
   });
 
   test("a setpoint with no step of its own moves a whole degree in a Fahrenheit home", () => {
-    const hall = () =>
-      homeAssistantAdapter.toEntityView(raw("climate.hall", "heat", { min_temp: 45, max_temp: 95 }))
-        .range.setpoint;
-    expect(hall()).toEqual({ min: 45, max: 95, step: 0.5 });
+    setState((s) => {
+      s.entities["climate.hall"] = entity("climate.hall", "heat", { min_temp: 45, max_temp: 95 });
+    });
+    flush();
+    expect(getEntityView("climate.hall")?.range.setpoint).toEqual({ min: 45, max: 95, step: 0.5 });
     setState((s) => {
       s.config = { unit_system: { temperature: "°F" } } as never;
     });
     flush();
-    expect(hall()).toEqual({ min: 45, max: 95, step: 1 });
+    expect(getEntityView("climate.hall")?.range.setpoint).toEqual({ min: 45, max: 95, step: 1 });
     resetStore();
+  });
+
+  test("slats that only open and close move in one step; a range is only for what the entity takes", () => {
+    const slats = homeAssistantAdapter.toEntityView(
+      raw("cover.blind", "open", { supported_features: 1 | 2 | 16 | 32 }),
+    );
+    expect([slats.can.tilt, slats.range.tilt]).toEqual([true, { min: 0, max: 100, step: 100 }]);
+    expect(slats.range).not.toHaveProperty("position");
+    const tilting = homeAssistantAdapter.toEntityView(
+      raw("cover.blind", "open", { supported_features: 4 | 128 }),
+    );
+    expect([tilting.range.position, tilting.range.tilt]).toEqual([
+      { min: 0, max: 100, step: 1 },
+      { min: 0, max: 100, step: 1 },
+    ]);
+    const plain = homeAssistantAdapter.toEntityView(
+      raw("cover.gate", "closed", { supported_features: 3 }),
+    );
+    expect([plain.can.tilt, plain.range]).toEqual([false, {}]);
+    const onoff = homeAssistantAdapter.toEntityView(
+      raw("light.hall", "on", { supported_color_modes: ["onoff"] }),
+    );
+    expect(onoff.range).not.toHaveProperty("level");
+    const quiet = homeAssistantAdapter.toEntityView(
+      raw("media_player.den", "on", {
+        source_list: ["TV"],
+        sound_mode_list: ["Movie"],
+        volume_level: 0.5,
+      }),
+    );
+    expect([quiet.options, quiet.range]).toEqual([{}, {}]);
+    const loud = homeAssistantAdapter.toEntityView(
+      raw("media_player.den", "on", { source_list: ["TV"], supported_features: 4 | 2048 }),
+    );
+    expect([loud.options.source, loud.range.volume]).toEqual([
+      ["TV"],
+      { min: 0, max: 100, step: 1 },
+    ]);
+  });
+
+  test("an entity of no kind reads its own domain and takes nothing", () => {
+    const rule = homeAssistantAdapter.toEntityView(raw("automation.night", "on", {}));
+    expect([rule.kind, rule.state, rule.on, rule.can, rule.options, rule.range]).toEqual([
+      "automation",
+      "on",
+      false,
+      {},
+      {},
+      {},
+    ]);
+    const odd = homeAssistantAdapter.toEntityView(
+      raw("constructor.x", "on", { device_class: "door" }),
+    );
+    expect([odd.kind, odd.on, odd.deviceClass]).toEqual(["constructor", false, null]);
   });
 
   test("a fan with no speed takes no level", () => {

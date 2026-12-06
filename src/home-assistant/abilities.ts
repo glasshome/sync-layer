@@ -46,7 +46,7 @@ function light(a: Attributes, features: number): Abilities {
       effect,
     },
     options: compact({ effect: effect ? texts(a.effect_list) : undefined }),
-    range: compact({ level: PERCENT, colorTemp: kelvin }),
+    range: compact({ level: dimmable ? PERCENT : undefined, colorTemp: kelvin }),
   };
 }
 
@@ -117,30 +117,50 @@ function humidifier(a: Attributes, features: number): Abilities {
   };
 }
 
-const COVER = { open: 1, close: 2, position: 4, stop: 8, tilt: 128 } as const;
+const COVER = {
+  open: 1,
+  close: 2,
+  position: 4,
+  stop: 8,
+  openTilt: 16,
+  closeTilt: 32,
+  tilt: 128,
+} as const;
+
+const SLATS_OPEN_OR_CLOSED: CommandRange = Object.freeze({ min: 0, max: 100, step: 100 });
+
+function tiltSpan(features: number): CommandRange | undefined {
+  if (hasBit(features, COVER.tilt)) return PERCENT;
+  return hasBit(features, COVER.openTilt) && hasBit(features, COVER.closeTilt)
+    ? SLATS_OPEN_OR_CLOSED
+    : undefined;
+}
 
 function cover(_a: Attributes, features: number): Abilities {
+  const position = hasBit(features, COVER.position);
+  const tilt = tiltSpan(features);
   return {
     can: {
       open: hasBit(features, COVER.open) || hasBit(features, COVER.close),
       stop: hasBit(features, COVER.stop),
-      position: hasBit(features, COVER.position),
-      tilt: hasBit(features, COVER.tilt),
+      position,
+      tilt: tilt !== undefined,
     },
     options: {},
-    range: { position: PERCENT, tilt: PERCENT },
+    range: compact({ position: position ? PERCENT : undefined, tilt }),
   };
 }
 
 function valve(_a: Attributes, features: number): Abilities {
+  const position = hasBit(features, COVER.position);
   return {
     can: {
       open: hasBit(features, COVER.open) || hasBit(features, COVER.close),
       stop: hasBit(features, COVER.stop),
-      position: hasBit(features, COVER.position),
+      position,
     },
     options: {},
-    range: { position: PERCENT },
+    range: compact({ position: position ? PERCENT : undefined }),
   };
 }
 
@@ -163,7 +183,7 @@ const PLAYER = {
 function mediaPlayer(a: Attributes, features: number): Abilities {
   const has = (bit: number) => hasBit(features, bit);
   const repeat = has(PLAYER.repeat);
-  const duration = num(a.media_duration);
+  const duration = has(PLAYER.seek) ? num(a.media_duration) : undefined;
   return {
     can: {
       power: has(PLAYER.on) || has(PLAYER.off),
@@ -179,12 +199,12 @@ function mediaPlayer(a: Attributes, features: number): Abilities {
       soundMode: has(PLAYER.soundMode),
     },
     options: compact({
-      source: texts(a.source_list),
-      soundMode: texts(a.sound_mode_list),
+      source: has(PLAYER.source) ? texts(a.source_list) : undefined,
+      soundMode: has(PLAYER.soundMode) ? texts(a.sound_mode_list) : undefined,
       repeat: repeat ? COMMANDS.repeat.options : undefined,
     }),
     range: compact({
-      volume: PERCENT,
+      volume: has(PLAYER.volume) ? PERCENT : undefined,
       seek: duration === undefined ? undefined : { min: 0, max: duration, step: 1 },
     }),
   };
@@ -233,5 +253,6 @@ export function abilitiesOf(
   features: number,
   fahrenheit: boolean,
 ): Abilities {
-  return ABILITIES[kind]?.(a, features, fahrenheit) ?? NONE;
+  const read = Object.hasOwn(ABILITIES, kind) ? ABILITIES[kind] : undefined;
+  return read?.(a, features, fahrenheit) ?? NONE;
 }

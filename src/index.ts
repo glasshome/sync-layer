@@ -20,6 +20,8 @@ export type {
   EntityList,
   EntityRef,
   EntityView,
+  KindEntityView,
+  OtherEntityView,
   WatchError,
 } from "./core/types";
 

@@ -1,5 +1,5 @@
 import { type CapabilityGrant, type Command, COMMANDS, isKind } from "@glasshome/widget-contract";
-import type { EntityCommandRpc } from "../commands/types";
+import type { CommandFacts, EntityCommandRpc } from "../commands/types";
 import { type CommandVerdict, enforceCommand, type ServiceCallShape } from "./enforcement";
 import type { WidgetCommandRequest, WidgetPortRequest, WidgetServiceResult } from "./protocol";
 
@@ -7,15 +7,26 @@ export function isCommandRequest(request: WidgetPortRequest): request is WidgetC
   return typeof request === "object" && request !== null && "rpc" in request;
 }
 
+const isIds = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((id) => typeof id === "string");
+
+function factsOf(raw: unknown): CommandFacts | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const { steppedTilt, stopsTilt } = raw as Record<string, unknown>;
+  return {
+    ...(isIds(steppedTilt) && { steppedTilt }),
+    ...(isIds(stopsTilt) && { stopsTilt }),
+  };
+}
+
 function commandRpc(raw: unknown): EntityCommandRpc | undefined {
   if (typeof raw !== "object" || raw === null) return undefined;
-  const { kind, command, entityIds, value } = raw as Record<string, unknown>;
+  const { kind, command, entityIds, value, facts } = raw as Record<string, unknown>;
   if (typeof kind !== "string" || !isKind(kind)) return undefined;
   if (typeof command !== "string" || !Object.hasOwn(COMMANDS, command)) return undefined;
-  if (!Array.isArray(entityIds) || !entityIds.every((id) => typeof id === "string")) {
-    return undefined;
-  }
-  return { kind, command: command as Command, entityIds, value };
+  if (!isIds(entityIds)) return undefined;
+  const known = factsOf(facts);
+  return { kind, command: command as Command, entityIds, value, ...(known && { facts: known }) };
 }
 
 export interface CommandRouteDeps {
