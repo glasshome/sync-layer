@@ -182,3 +182,8 @@ test("./solid carries no dead name (03.4)", async () => {
     expect(solid).not.toHaveProperty(name);
   expect(solid).toHaveProperty("byDomain");
 });
+
+test("solid-js is a required peer", async () => {
+  const pkg = await import("../package.json");
+  expect(pkg.peerDependenciesMeta?.["solid-js"]?.optional).not.toBe(true);
+});

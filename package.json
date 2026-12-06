@@ -97,7 +97,7 @@
       "optional": false
     },
     "solid-js": {
-      "optional": true
+      "optional": false
     }
   },
   "engines": {

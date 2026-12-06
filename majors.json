@@ -23,11 +23,6 @@
       "what": "sync-layer dead names"
     },
     {
-      "id": "D-62",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "sync-layer package metadata"
-    },
-    {
       "id": "L-C-039",
       "targets": ["sync-layer@1.0.0"],
       "what": "raw store `state` and `useStore` on the widget surface; `byDomain`"
@@ -66,6 +61,11 @@
       "id": "L-W-218",
       "targets": ["sync-layer@1.0.0"],
       "what": "sync-layer history makes a new capped markRaw array per append; useEntityHistory reads timeline by identity"
+    },
+    {
+      "id": "M-sync-layer-side-effects",
+      "targets": ["sync-layer@2.0.0"],
+      "what": "sync-layer package.json keeps sideEffects: true until bun honours sideEffects: false"
     }
   ]
 }
