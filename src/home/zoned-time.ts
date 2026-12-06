@@ -50,9 +50,26 @@ function formatterIn(zone: string | undefined): Intl.DateTimeFormat {
   return formatter;
 }
 
-/** The wall-clock numbers of `value` in `timeZone`; an empty or unknown zone reads the device's. */
+function deviceTime(value: Date | number): ZonedTime {
+  const at = new Date(value);
+  return {
+    year: at.getFullYear(),
+    month: at.getMonth() + 1,
+    day: at.getDate(),
+    hour: at.getHours(),
+    minute: at.getMinutes(),
+    second: at.getSeconds(),
+    weekday: at.getDay(),
+  };
+}
+
+/** The wall-clock numbers of `value` in `timeZone`; an empty or unknown zone, or a formatter that answers nothing, reads the device's. */
 export function zonedTime(value: Date | number, timeZone?: string): ZonedTime {
-  const parts = formatterIn(usableZone(timeZone)).formatToParts(value);
+  const parts: Intl.DateTimeFormatPart[] | undefined = formatterIn(
+    usableZone(timeZone),
+  ).formatToParts(value);
+  // A sealed realm's host can refuse an Intl call; the formatter then answers undefined.
+  if (!Array.isArray(parts)) return deviceTime(value);
   const read = (type: Intl.DateTimeFormatPartTypes): string =>
     parts.find((part) => part.type === type)?.value ?? "";
   return {
