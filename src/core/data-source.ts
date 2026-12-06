@@ -58,17 +58,22 @@ const none: DataSource = {
   clock: systemClock,
 };
 
+const layers: Partial<DataSource>[] = [];
 let current: DataSource = none;
 
 export function dataSource(): DataSource {
   return current;
 }
 
-/** Lays `source` over the one in place; the returned function puts that one back. */
+/** Lays `source` over the ones in place; the returned function removes this layer alone, in any order. */
 export function installDataSource(source: Partial<DataSource>): () => void {
-  const previous = current;
-  current = { ...previous, ...source };
+  const layer = { ...source };
+  layers.push(layer);
+  current = Object.assign({}, none, ...layers);
   return () => {
-    current = previous;
+    const at = layers.indexOf(layer);
+    if (at === -1) return;
+    layers.splice(at, 1);
+    current = Object.assign({}, none, ...layers);
   };
 }

@@ -52,4 +52,18 @@ describe("data source", () => {
     expect(dataSource().clock.now()).toBe(5_000);
     expect(await dataSource().forecast("weather.home", "daily")).toEqual([]);
   });
+
+  test("a restore removes its own layer whatever the order", async () => {
+    const first = installDataSource({ forecast: async () => [] });
+    const second = installDataSource({ stream: async () => "second" });
+    first();
+    expect(await dataSource().stream("camera.door", "hls")).toBe("second");
+    await expect(dataSource().forecast("weather.home", "daily")).rejects.toMatchObject({
+      kind: "no_source",
+    });
+    second();
+    await expect(dataSource().stream("camera.door", "hls")).rejects.toMatchObject({
+      kind: "no_source",
+    });
+  });
 });

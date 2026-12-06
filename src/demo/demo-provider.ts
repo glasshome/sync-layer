@@ -379,6 +379,10 @@ function tick(): void {
 export async function loadDemoHouse(opts: DemoHouseOptions): Promise<void> {
   const time = opts.time ?? systemClock;
   const clock = resolveClock(opts, time);
+  // Loaded here: the demo source and sim/history both read this module. In place before the house is published.
+  const { demoSource } = await import("./demo-source");
+  restoreSource?.();
+  restoreSource = installDataSource({ ...demoSource, clock: time });
   stopDemoEnergyTicker();
   const world = worldFor(clock.timeZone, clock.seed, clock.startMs);
   setWorld(world);
@@ -426,10 +430,6 @@ export async function loadDemoHouse(opts: DemoHouseOptions): Promise<void> {
     time,
   };
   if (clock.live) startTicker(time);
-  // Loaded here: the demo source and sim/history both read this module.
-  const { demoSource } = await import("./demo-source");
-  restoreSource?.();
-  restoreSource = installDataSource({ ...demoSource, clock: time });
 }
 
 export function unloadDemoData(): void {

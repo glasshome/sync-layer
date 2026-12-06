@@ -147,9 +147,22 @@ const statistics: DataSource["statistics"] = async (statisticIds, options) => {
 const forecast: DataSource["forecast"] = async (entityId, type) =>
   buildDemoForecast(entityId, type);
 
+const forecastTrackers = new Map<string, number>();
+
 const trackForecast: DataSource["trackForecast"] = (entityId, type) => {
-  queueMicrotask(() => writeForecast(entityId, type, buildDemoForecast(entityId, type), null));
-  return () => {};
+  const key = `${entityId}|${type}`;
+  const held = forecastTrackers.get(key) ?? 0;
+  forecastTrackers.set(key, held + 1);
+  if (held === 0)
+    queueMicrotask(() => writeForecast(entityId, type, buildDemoForecast(entityId, type), null));
+  let untracked = false;
+  return () => {
+    if (untracked) return;
+    untracked = true;
+    const left = (forecastTrackers.get(key) ?? 1) - 1;
+    if (left > 0) forecastTrackers.set(key, left);
+    else forecastTrackers.delete(key);
+  };
 };
 
 const stream: DataSource["stream"] = async (_entityId, format) =>
