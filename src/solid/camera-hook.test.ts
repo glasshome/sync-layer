@@ -5,6 +5,9 @@ import { setPrivilegedConn } from "../core/privileged-conn";
 import { setLocalState } from "../core/store";
 import { settle } from "../testing/ha-wire";
 import { useCamera } from "./hooks";
+import { installDataSource } from "../core/data-source";
+import { homeAssistantSource } from "../sources/home-assistant";
+installDataSource(homeAssistantSource);
 
 const CAMERA = "camera.front_door";
 let asked = 0;

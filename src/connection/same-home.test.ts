@@ -17,6 +17,9 @@ import { mountReaders, type Readers, type Watched } from "../testing/readers";
 import { resetForecastTracking, trackForecast } from "../weather/track";
 import { attachBridgeToStore, detachBridgeFromStore, reloadAfterBridgeReconnect } from "./bridged";
 import { loadInitialData } from "./manager";
+import { installDataSource } from "../core/data-source";
+import { homeAssistantSource } from "../sources/home-assistant";
+installDataSource(homeAssistantSource);
 
 const EVERYTHING: Watched = {
   entities: SAMPLE_ENTITIES,

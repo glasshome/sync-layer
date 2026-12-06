@@ -8,7 +8,7 @@
 
 import type { Domain, ServiceCall, ServiceName, WsCommandType } from "@glasshome/ha-types";
 import type { EntityId } from "../core/types";
-import { applyDemoServiceCall } from "../demo/demo-provider";
+import { dataSource } from "../core/data-source";
 import type { EntityUpdateFields, ServiceTarget } from "./types";
 import { privilegedConn } from "../core/privileged-conn";
 
@@ -25,28 +25,11 @@ export async function callService<D extends Domain, S extends ServiceName<D>>(
   serviceData: ServiceCall<D, S> = {} as ServiceCall<D, S>,
   target: ServiceTarget = {},
 ): Promise<void> {
-  const connection = privilegedConn();
-
-  if (!connection) {
-    applyDemoServiceCall(domain, service, serviceData, target);
-    return;
-  }
-
-  try {
-    await connection.sendMessagePromise({
-      type: "call_service",
-      domain,
-      service,
-      service_data: serviceData,
-      target,
-    });
-  } catch (error) {
-    throw new Error(`Service call failed: ${messageOf(error)}`);
-  }
+  await dataSource().callService(domain, service, serviceData, target);
 }
 
 // HA rejects with plain `{ code, message }` objects, not Error instances.
-function messageOf(error: unknown): string {
+export function messageOf(error: unknown): string {
   if (typeof error === "object" && error !== null && "message" in error) {
     const { message } = error;
     if (typeof message === "string" && message) return message;

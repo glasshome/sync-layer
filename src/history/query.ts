@@ -1,4 +1,5 @@
 import { markRaw } from "solid-js";
+import { dataSource } from "../core/data-source";
 import { setLocalState } from "../core/store";
 import type { EntityId } from "../core/types";
 import { fetchEntityHistory } from "./fetch";
@@ -21,7 +22,20 @@ export function isHistoryTracked(entityId: EntityId): boolean {
 }
 
 /** Start tracking history for an entity. Fetches initial backfill. */
-export async function trackEntityHistory(
+export function trackEntityHistory(
+  entityId: EntityId,
+  options: EntityHistoryQueryOptions,
+): Promise<EntityHistoryData> {
+  return dataSource().trackHistory(entityId, options);
+}
+
+/** Release one tracker. The entity's data is cleared only when the last one goes. */
+export function untrackEntityHistory(entityId: EntityId): void {
+  dataSource().untrackHistory(entityId);
+}
+
+/** The tracker for a source that holds history in this store. */
+export async function trackHistoryLocally(
   entityId: EntityId,
   options: EntityHistoryQueryOptions,
 ): Promise<EntityHistoryData> {
@@ -50,8 +64,7 @@ export async function trackEntityHistory(
   return historyData;
 }
 
-/** Release one tracker. The entity's data is cleared only when the last one goes. */
-export function untrackEntityHistory(entityId: EntityId): void {
+export function untrackHistoryLocally(entityId: EntityId): void {
   const remaining = (trackedEntities.get(entityId) ?? 0) - 1;
   if (remaining > 0) {
     trackedEntities.set(entityId, remaining);

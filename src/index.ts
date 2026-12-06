@@ -13,7 +13,7 @@
 // CONNECTION MANAGEMENT
 // ============================================
 
-export { getConnectionState, isConnected } from "./connection/manager";
+export { getConnectionState, isConnected } from "./connection/state";
 export type { SyncLayerConnection } from "./connection/types";
 
 // ============================================
@@ -37,7 +37,6 @@ export type {
 export {
   batchEntityUpdates,
   batchServiceCalls,
-  callService,
   sendCommand,
   toggle,
   turnOff,
@@ -114,7 +113,7 @@ export type {
 // ============================================
 
 export { fetchStream, fetchStreamData } from "./camera/fetch";
-export { getStream, refreshStream } from "./camera/query";
+export { refreshStream } from "./camera/query";
 export { fetchEnergyPreferences } from "./energy/prefs";
 export { hassMediaUrl } from "./media/url";
 export type { EnergyDeviceConsumption, EnergyPreferences, EnergySource } from "./energy/prefs";
@@ -122,12 +121,10 @@ export type {
   CameraStream,
   CameraStreamData,
   CameraStreams,
-  EntityStreamQueryOptions,
   StreamFormat,
   StreamQueryOptions,
   StreamResult,
 } from "./camera/types";
-export { getWebRtcClientConfig, sendWebRtcCandidate, startWebRtcSession } from "./camera/webrtc";
 export { buildAreaView, buildDeviceView, getAreaView, getAreaViews } from "./entities/area-views";
 export {
   buildEntityView,

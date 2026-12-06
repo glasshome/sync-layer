@@ -11,7 +11,6 @@
  * @packageDocumentation
  */
 
-import { privilegedConn } from "../core/privileged-conn";
 import type { HassConfig, HassUnitSystem } from "@glasshome/ha-types";
 import type { Accessor } from "solid-js";
 import { createDeferred, createEffect, createMemo, isPending, mapArray, refresh } from "solid-js";
@@ -40,10 +39,8 @@ import { entityViewEquals, getEntityView } from "../entities/views";
 import { refreshStream } from "../camera/query";
 import { callService, toggle, turnOff, turnOn } from "../commands/service";
 import { registerEntity } from "../connection/subscription-manager";
-import { trackCalendarEvents } from "../calendar/track";
-import { trackForecast } from "../weather/track";
+import { dataSource } from "../core/data-source";
 import type { CalendarEventsData, CalendarWindowOptions } from "../calendar/types";
-import { isDemoMode } from "../demo/demo-provider";
 import { fetchStatisticsDuringPeriod } from "../history/statistics";
 import { state } from "../core/store";
 
@@ -300,16 +297,6 @@ export function useEntityHistory(
 }
 
 /**
- * Connection stub for demo mode: the statistics fetcher's demo branch never
- * sends a message, so this only satisfies the signature.
- */
-const DEMO_STATS_CONNECTION = {
-  sendMessagePromise<T>(): Promise<T> {
-    return Promise.reject(new Error("demo mode: no connection"));
-  },
-};
-
-/**
  * Get reactive long-term statistics for a statistic id.
  *
  * Fetches via `recorder/statistics_during_period` and re-fetches whenever the
@@ -363,11 +350,7 @@ async function loadStatistics(
   options: StatisticsQueryOptions,
 ): Promise<StatisticValue[]> {
   if (!id) return [];
-  const conn = privilegedConn();
-  // Demo mode has no real connection; the statistics fetcher synthesizes
-  // data from the energy model and ignores the connection argument.
-  if (!conn && !isDemoMode()) return [];
-  const result = await fetchStatisticsDuringPeriod(conn ?? DEMO_STATS_CONNECTION, [id], options);
+  const result = await fetchStatisticsDuringPeriod([id], options);
   return result[id] ?? [];
 }
 
@@ -404,7 +387,7 @@ export function useCalendarEvents(
   createEffect(
     () => getId(),
     (id) => {
-      if (id) return trackCalendarEvents(id, options);
+      if (id) return dataSource().trackCalendar(id, options);
     },
   );
   return createMemo(() => state.calendars[getId()]);
@@ -423,7 +406,7 @@ export function useForecast(
     () => getId(),
     (id) => {
       if (!id || !types) return;
-      const untrackAll = types.map((type) => trackForecast(id, type));
+      const untrackAll = types.map((type) => dataSource().trackForecast(id, type));
       return () => {
         for (const untrack of untrackAll) untrack();
       };

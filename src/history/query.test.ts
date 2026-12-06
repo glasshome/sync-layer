@@ -5,6 +5,9 @@ import { bulkAppendHistoryPoints, type HistoryPoint, MAX_HISTORY_POINTS } from "
 import { isHistoryTracked, trackEntityHistory, untrackEntityHistory } from "./query";
 import { normalizeStatisticTime } from "./statistics";
 import type { EntityHistoryData } from "./types";
+import { installDataSource } from "../core/data-source";
+import { homeAssistantSource } from "../sources/home-assistant";
+installDataSource(homeAssistantSource);
 
 const ENTITY_ID = "sensor.test";
 

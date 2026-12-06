@@ -1,14 +1,14 @@
 /**
  * Connection Manager
  *
- * Connection state accessors and initial data loading.
+ * Disconnect and initial data loading.
  *
  * @packageDocumentation
  */
 
 import { mergeConfig, mergeEntities, mergeSlice } from "../core/merge";
 import { setPrivilegedConn } from "../core/privileged-conn";
-import { type HaLink, setLocalState, state } from "../core/store";
+import { type HaLink, setLocalState } from "../core/store";
 import {
   decodeAreas,
   decodeConfig,
@@ -30,20 +30,6 @@ import { appendMovedHistory } from "../history/points";
 export function disconnect(): void {
   setPrivilegedConn(null);
   setLocalState("connectionState", "disconnected");
-}
-
-/**
- * Check if currently connected
- */
-export function isConnected(): boolean {
-  return state.connectionState === "connected";
-}
-
-/**
- * Get the connection's connected flag, for a connection indicator in the UI.
- */
-export function getConnectionState(): boolean {
-  return state.connectionState === "connected";
 }
 
 // ============================================

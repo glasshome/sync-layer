@@ -4,12 +4,8 @@
  * @packageDocumentation
  */
 
-import { sendCommand } from "../commands/service";
+import { dataSource } from "../core/data-source";
 import type { EntityId } from "../core/types";
-import { demoTimeMap } from "../demo/demo-provider";
-import { isEnergyEntity, synthesizeEnergyHistory } from "../demo/energy-sim";
-import { demoHistory } from "../demo/sim/history";
-import { entityIdHistoryNeedsAttributes } from "./constants";
 import { historyStateToTimeline } from "./points";
 import type {
   EntityHistoryData,
@@ -22,84 +18,10 @@ import type {
 /**
  * Fetch history for entities during a time period
  */
-export async function fetchHistory(
+export function fetchHistory(
   options: HistoryQueryOptions,
 ): Promise<Record<EntityId, EntityHistoryState[]>> {
-  const {
-    startTime,
-    endTime,
-    entityIds = [],
-    includeStartTimeState = true,
-    significantChangesOnly = true,
-    minimalResponse = true,
-    noAttributes: noAttributesOverride,
-  } = options;
-
-  // Demo windows arrive in wall time; the house runs on its own sim clock.
-  const timeMap = demoTimeMap();
-  if (timeMap) {
-    const startMs = timeMap.toSim(startTime.getTime());
-    const endMs = timeMap.toSim((endTime ?? new Date()).getTime());
-    // One energy sample per wall minute, however fast the demo clock runs.
-    const energyStepMs = timeMap.toSim(60_000) - timeMap.toSim(0);
-    const toWallSeconds = (simSeconds: number) =>
-      Math.round(timeMap.toWall(simSeconds * 1000) / 1000);
-    const replayed = demoHistory(
-      entityIds.filter((id) => !isEnergyEntity(id)),
-      startMs,
-      endMs,
-      (ms) => timeMap.toWall(ms),
-    );
-    const result: Record<EntityId, EntityHistoryState[]> = {};
-    for (const id of entityIds) {
-      result[id] = isEnergyEntity(id)
-        ? synthesizeEnergyHistory(id, startMs, endMs, energyStepMs).map((p) => ({
-            s: p.s,
-            a: {},
-            lu: toWallSeconds(p.lu),
-          }))
-        : (replayed[id] ?? []);
-    }
-    return result;
-  }
-
-  const startTimeStr = startTime.toISOString();
-  const endTimeStr = endTime?.toISOString();
-
-  const noAttributes =
-    noAttributesOverride ??
-    (entityIds.length === 0
-      ? false
-      : !entityIds.some((entityId) => entityIdHistoryNeedsAttributes(entityId)));
-
-  const params: {
-    type: "history/history_during_period";
-    start_time: string;
-    end_time?: string;
-    entity_ids?: EntityId[];
-    minimal_response: boolean;
-    no_attributes: boolean;
-    include_start_time_state: boolean;
-    significant_changes_only: boolean;
-  } = {
-    type: "history/history_during_period",
-    start_time: startTimeStr,
-    minimal_response: minimalResponse,
-    no_attributes: noAttributes,
-    include_start_time_state: includeStartTimeState,
-    significant_changes_only: significantChangesOnly,
-  };
-
-  if (endTimeStr) {
-    params.end_time = endTimeStr;
-  }
-
-  if (entityIds.length !== 0) {
-    params.entity_ids = entityIds;
-  }
-
-  const response = await sendCommand<Record<EntityId, EntityHistoryState[]>>(params);
-  return response ?? {};
+  return dataSource().history(options);
 }
 
 /**

@@ -3,8 +3,6 @@ import { mergeRow, storedRow } from "../core/merge";
 import { privilegedConn } from "../core/privileged-conn";
 import type { EntityId } from "../core/types";
 import { decodeForecast } from "../core/wire";
-import { isDemoMode } from "../demo/demo-provider";
-import { buildDemoForecast } from "./fetch";
 import type { ForecastType, WeatherForecast } from "./types";
 
 /**
@@ -96,7 +94,7 @@ function reconcile(key: Key): Promise<void> {
   return next;
 }
 
-function write(
+export function writeForecast(
   entityId: EntityId,
   type: ForecastType,
   forecast: WeatherForecast[] | null,
@@ -129,12 +127,6 @@ async function runReconcile(key: Key): Promise<void> {
   }
   if (current?.unsub) return;
 
-  if (isDemoMode()) {
-    active.set(key, { unsub: () => {} });
-    write(entityId, type, buildDemoForecast(entityId, type), null);
-    return;
-  }
-
   const conn = privilegedConn();
   if (!conn) return;
 
@@ -144,12 +136,12 @@ async function runReconcile(key: Key): Promise<void> {
     entry.unsub = await conn.subscribeMessage<unknown>(
       (msg) => {
         const forecast = decodeForecast(msg);
-        if (forecast) write(entityId, type, forecast, null);
+        if (forecast) writeForecast(entityId, type, forecast, null);
       },
       { type: "weather/subscribe_forecast", entity_id: entityId, forecast_type: type },
     );
   } catch (err) {
     active.delete(key);
-    write(entityId, type, null, err instanceof Error ? err : new Error(String(err)));
+    writeForecast(entityId, type, null, err instanceof Error ? err : new Error(String(err)));
   }
 }

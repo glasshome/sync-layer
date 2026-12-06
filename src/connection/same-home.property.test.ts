@@ -18,6 +18,9 @@ import {
 import { mountReaders, type Readers } from "../testing/readers";
 import { resetForecastTracking, trackForecast } from "../weather/track";
 import { attachBridgeToStore, detachBridgeFromStore, reloadAfterBridgeReconnect } from "./bridged";
+import { installDataSource } from "../core/data-source";
+import { homeAssistantSource } from "../sources/home-assistant";
+installDataSource(homeAssistantSource);
 
 const UNIVERSE = [
   "light.a",

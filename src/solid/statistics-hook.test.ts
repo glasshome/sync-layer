@@ -4,6 +4,9 @@ import type { HaLink } from "../core/store";
 import { setPrivilegedConn } from "../core/privileged-conn";
 import { settle } from "../testing/ha-wire";
 import { useEntityStatistics } from "./hooks";
+import { installDataSource } from "../core/data-source";
+import { homeAssistantSource } from "../sources/home-assistant";
+installDataSource(homeAssistantSource);
 
 const ID = "sensor.energy";
 const START = new Date(Date.parse("2026-11-20T00:00:00Z"));

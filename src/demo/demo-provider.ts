@@ -9,6 +9,7 @@
 
 import { snapshot } from "solid-js";
 import { type Clock, systemClock, type TimerHandle } from "@glasshome/widget-contract/clock";
+import { installDataSource } from "../core/data-source";
 import { mergeEntities, mergeSlice } from "../core/merge";
 import { setLocalState, state } from "../core/store";
 import type { HassEntity } from "../core/types";
@@ -85,6 +86,7 @@ const VISITOR_HOLDS: Partial<Record<string, HoldUntil>> = {
 let session: DemoSession | null = null;
 let ticker: { handle: TimerHandle; time: Clock } | null = null;
 let contextCounter = 0;
+let restoreSource: (() => void) | null = null;
 
 export function isDemoMode(): boolean {
   return session !== null;
@@ -424,11 +426,17 @@ export async function loadDemoHouse(opts: DemoHouseOptions): Promise<void> {
     time,
   };
   if (clock.live) startTicker(time);
+  // Loaded here: the demo source and sim/history both read this module.
+  const { demoSource } = await import("./demo-source");
+  restoreSource?.();
+  restoreSource = installDataSource({ ...demoSource, clock: time });
 }
 
 export function unloadDemoData(): void {
   stopDemoEnergyTicker();
   session = null;
+  restoreSource?.();
+  restoreSource = null;
   setWorld(worldFor("UTC", 1, 0));
 
   mergeEntities({}, new Set());

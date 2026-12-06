@@ -28,11 +28,6 @@
       "what": "Entity types declared once"
     },
     {
-      "id": "D-61",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "widget-realm seams exported by sync-layer"
-    },
-    {
       "id": "D-62",
       "targets": ["sync-layer@1.0.0"],
       "what": "sync-layer package metadata"
