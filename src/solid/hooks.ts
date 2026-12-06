@@ -75,9 +75,9 @@ export interface StatisticsResource {
  * Only re-runs when that entity's view changes.
  */
 export function useEntity<K extends Kind>(
-  ref: Accessor<string | EntityRef<K> | undefined>,
+  ref: Accessor<string | EntityRef<K> | undefined> | string,
 ): Accessor<EntityView<K> | undefined> {
-  const id = createMemo(() => entityIdOf(ref()));
+  const id = createMemo(() => entityIdOf(typeof ref === "string" ? ref : ref()));
 
   createEffect(id, (held) => {
     if (held) return registerEntity(held);

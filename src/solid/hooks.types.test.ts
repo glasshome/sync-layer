@@ -61,6 +61,7 @@ function viewChecks() {
   >();
   expectTypeOf(useEntities(() => lamps)).toEqualTypeOf<Accessor<readonly EntityView<"light">[]>>();
   expectTypeOf(useEntity(() => "light.kitchen")).toEqualTypeOf<Accessor<EntityView | undefined>>();
+  expectTypeOf(useEntity("light.kitchen")).toEqualTypeOf<Accessor<EntityView | undefined>>();
 }
 
 test("the hook types hold", () => {
