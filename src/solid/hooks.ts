@@ -11,7 +11,7 @@
  * @packageDocumentation
  */
 
-import type { HassConfig, HassUnitSystem } from "@glasshome/ha-types";
+import type { HassUnitSystem } from "@glasshome/ha-types";
 import type { Accessor } from "solid-js";
 import { createDeferred, createEffect, createMemo, isPending, mapArray, refresh } from "solid-js";
 import type { CameraStreamData } from "../camera/types";
@@ -33,6 +33,8 @@ import { refreshStream } from "../camera/query";
 import { callService, toggle, turnOff, turnOn } from "../commands/service";
 import { registerEntity } from "../connection/subscription-manager";
 import { dataSource } from "../core/data-source";
+import { deepEqual } from "../core/equal";
+import { pickWidgetConfig, type WidgetHassConfig } from "../core/widget-config";
 import type { CalendarEventsData, CalendarWindowOptions } from "../calendar/types";
 import { fetchStatisticsDuringPeriod } from "../history/statistics";
 import { state } from "../core/store";
@@ -142,9 +144,11 @@ export function useConnection(): {
 // CONFIG / LOCALIZATION HOOKS
 // ============================================
 
-/** Reactive Home Assistant core config (null until loaded). */
-export function useHassConfig(): Accessor<HassConfig | null> {
-  return createMemo(() => state.config);
+/** The six config keys a widget receives, or null until loaded. */
+export function useHassConfig(): Accessor<WidgetHassConfig | null> {
+  return createMemo(() => (state.config ? pickWidgetConfig(state.config) : null), {
+    equals: deepEqual,
+  });
 }
 
 /** Reactive HA unit system (length/mass/temperature/volume), or null until loaded. */

@@ -33,6 +33,7 @@ export {
   useUnitSystem,
 } from "./hooks";
 export type { StatisticsResource } from "./hooks";
+export type { WidgetHassConfig } from "../core/widget-config";
 
 // ============================================
 // DERIVED INDICES

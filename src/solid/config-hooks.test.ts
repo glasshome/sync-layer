@@ -34,6 +34,24 @@ describe("config localization hooks", () => {
     flush();
   });
 
+  test("useHassConfig carries the six keys the realm sends", () => {
+    setState((s) => {
+      s.config = makeConfig({});
+    });
+    flush();
+    createRoot((dispose) => {
+      expect(Object.keys(useHassConfig()() ?? {}).sort()).toEqual([
+        "country",
+        "currency",
+        "language",
+        "time_zone",
+        "unit_system",
+        "version",
+      ]);
+      dispose();
+    });
+  });
+
   test("default to °C / en / USD when no config is loaded", () => {
     createRoot((dispose) => {
       expect(useHassConfig()()).toBeNull();

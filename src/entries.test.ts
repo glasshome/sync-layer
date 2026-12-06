@@ -74,6 +74,7 @@ test("the host entry carries host lifecycle and the store", async () => {
     "useStore",
     "trackEntityHistory",
     "untrackEntityHistory",
+    "WIDGET_HASS_CONFIG_KEYS",
   ])
     expect(host).toHaveProperty(name);
 });

@@ -7,6 +7,7 @@ export {
 export { disconnect } from "./connection/manager";
 export { registerEntity } from "./connection/subscription-manager";
 export { state } from "./core/store";
+export { WIDGET_HASS_CONFIG_KEYS } from "./core/widget-config";
 export type { GlassHomeState } from "./core/store";
 export { trackEntityHistory, untrackEntityHistory } from "./history/query";
 export type { StatisticValue } from "./history/statistics";
