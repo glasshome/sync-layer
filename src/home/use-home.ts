@@ -1,9 +1,10 @@
 import type { Accessor } from "solid-js";
-import { createEffect, createMemo, getOwner, onCleanup } from "solid-js";
+import { createEffect, createMemo, getOwner, onCleanup, runWithOwner } from "solid-js";
 import { registerEntity } from "../connection/subscription-manager";
 import { dataSource } from "../core/data-source";
 import { state } from "../core/store";
 import type { AreaView, ConnectionState } from "../core/types";
+import { areaViewEquals, buildAreaView } from "../entities/area-views";
 import { homeAssistantAdapter } from "../home-assistant";
 import { useAreas, useConnection, useHassConfig } from "../solid/hooks";
 import { type Daylight, daylightFrom, holdMinuteTick, minuteTick } from "./daylight";
@@ -34,7 +35,23 @@ const SUN = "sun.sun";
 export function useHome(): Accessor<HomeFacts> {
   const config = useHassConfig();
   const connection = useConnection().status;
-  const areas = useAreas();
+  const owner = getOwner();
+  let areasMemo: Accessor<AreaView[]> | undefined;
+  // Built on the first read, so a reader of the clock or the units never builds the home's area views.
+  const areas = () => (areasMemo ??= runWithOwner(owner, () => useAreas()))();
+  const oneArea = new Map<string, Accessor<AreaView | undefined>>();
+  const areaOf = (id: string) => {
+    let memo = oneArea.get(id);
+    if (!memo) {
+      memo = runWithOwner(owner, () =>
+        createMemo(() => (state.areas[id] ? buildAreaView(id) : undefined), {
+          equals: areaViewEquals,
+        }),
+      );
+      oneArea.set(id, memo);
+    }
+    return memo;
+  };
 
   const timeZone = createMemo(() => config()?.time_zone || HOME_DEFAULTS.timeZone);
   const units = createMemo(() => ({ ...HOME_DEFAULTS.units, ...config()?.unit_system }), {
@@ -91,7 +108,7 @@ export function useHome(): Accessor<HomeFacts> {
     get areas() {
       return areas();
     },
-    area: (id) => areas().find((area) => area.id === id),
+    area: (id) => areaOf(id)(),
     time: (value, zone) => {
       const moment = new Date(value);
       const at = Number.isNaN(moment.getTime()) ? dataSource().clock.now() : moment;

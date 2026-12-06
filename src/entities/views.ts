@@ -6,7 +6,7 @@ import type { AreaId, EntityId, EntityView, HassEntity, RawEntityView } from "..
 import { rawEntityViewOf } from "../home-assistant/fields";
 import { toEntityView } from "../home-assistant/view";
 
-const rawViews = new WeakMap<EntityView, RawEntityView>();
+const rawViews = new WeakMap<EntityView, () => RawEntityView>();
 
 function areaIdOf(registry: EntityRegistryEntry | undefined): AreaId | null {
   const own = registry?.area_id ?? null;
@@ -14,9 +14,9 @@ function areaIdOf(registry: EntityRegistryEntry | undefined): AreaId | null {
   return state.devices[registry.device_id]?.area_id ?? null;
 }
 
-function viewOf(raw: RawEntityView): EntityView {
+function viewOf(raw: RawEntityView, later: () => RawEntityView = () => raw): EntityView {
   const view = toEntityView(raw);
-  rawViews.set(view, raw);
+  rawViews.set(view, later);
   return view;
 }
 
@@ -29,7 +29,7 @@ export function buildEntityView(
 
 /** The view as the home's own records give it, for the readers that need the home's words. */
 export function rawEntityView(view: EntityView): RawEntityView | undefined {
-  return rawViews.get(view);
+  return rawViews.get(view)?.();
 }
 
 /**
@@ -43,6 +43,12 @@ export function getEntityView(entityId: EntityId): EntityView | undefined {
   const registry = state.entityRegistry[entityId];
   // One subscription per record, then plain reads: the view is rebuilt whole on any change anyway,
   // and a store read per field costs a signal each.
+  const read = () => rawOf(entity, registry);
+  // The raw view is built again only for a reader that asks for it, so a realm holds one view per entity.
+  return viewOf(read(), read);
+}
+
+function rawOf(entity: HassEntity, registry: EntityRegistryEntry | undefined): RawEntityView {
   const raw = rawEntityViewOf(deep(entity), registry && deep(registry), areaIdOf(registry));
   // Nested values stay store proxies: a reader cannot mutate the store through them, and one
   // that tracks them itself still sees in-place changes.
@@ -57,7 +63,7 @@ export function getEntityView(entityId: EntityId): EntityView | undefined {
     raw.labels = registry.labels ?? [];
     raw.aliases = registry.aliases ?? [];
   }
-  return viewOf(raw);
+  return raw;
 }
 
 /**

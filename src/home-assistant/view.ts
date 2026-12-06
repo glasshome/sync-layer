@@ -208,7 +208,6 @@ export function toEntityView(raw: RawEntityView): EntityView {
     lastUpdated: raw.lastUpdated,
     labels: raw.labels,
     aliases: raw.aliases,
-    battery: num(a.battery_level),
     ...READERS[kind]?.(a, reading),
     ...abilitiesOf(
       kind,
@@ -217,7 +216,8 @@ export function toEntityView(raw: RawEntityView): EntityView {
       state.config?.unit_system?.temperature?.includes("F") ?? false,
     ),
   };
-  if (view.battery === undefined) delete view.battery;
+  const battery = num(a.battery_level);
+  if (battery !== undefined) view.battery = battery;
   addLoadables(view, kind, raw.id, a);
   return view as EntityView;
 }
