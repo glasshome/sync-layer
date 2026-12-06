@@ -1,7 +1,8 @@
 import { deepEqual } from "../core/equal";
 import { mergeRow, storedRow } from "../core/merge";
 import { privilegedConn } from "../core/privileged-conn";
-import type { EntityId } from "../core/types";
+import type { EntityId, WatchError } from "../core/types";
+import { watchError } from "../core/watch-error";
 import { decodeForecast } from "../core/wire";
 import type { ForecastType, WeatherForecast } from "./types";
 
@@ -98,7 +99,7 @@ export function writeForecast(
   entityId: EntityId,
   type: ForecastType,
   forecast: WeatherForecast[] | null,
-  error: Error | null,
+  error: WatchError | null,
 ) {
   const held = storedRow("forecasts", entityId);
   const changed = forecast !== null && !deepEqual(held?.forecasts[type], forecast);
@@ -142,6 +143,6 @@ async function runReconcile(key: Key): Promise<void> {
     );
   } catch (err) {
     active.delete(key);
-    writeForecast(entityId, type, null, err instanceof Error ? err : new Error(String(err)));
+    writeForecast(entityId, type, null, watchError(err));
   }
 }

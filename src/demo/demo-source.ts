@@ -3,6 +3,7 @@ import { trackCalendarEvents } from "../calendar/track";
 import type { DataSource } from "../core/data-source";
 import { state } from "../core/store";
 import type { EntityId } from "../core/types";
+import { isCondition } from "../home-assistant/forecast";
 import { trackHistoryLocally, untrackHistoryLocally } from "../history/query";
 import type { EntityHistoryState } from "../history/types";
 import type { StatisticValue } from "../history/statistics";
@@ -87,7 +88,8 @@ function buildDemoForecast(entityId: EntityId, type: ForecastType): WeatherForec
     const mid = (baseHi + tLo) / 2;
     const source = i < 8 ? today : tomorrow;
     const night = hour < 6 || hour >= 21;
-    const condition = source?.condition ?? entity?.state ?? "cloudy";
+    const word = source?.condition ?? entity?.state;
+    const condition = isCondition(word) ? word : "cloudy";
     out.push({
       datetime: dt.toISOString(),
       temperature: Math.round((mid + Math.sin(phase) * swing) * 10) / 10,

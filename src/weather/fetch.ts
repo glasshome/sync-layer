@@ -5,7 +5,8 @@
  */
 
 import { dataSource } from "../core/data-source";
-import type { EntityId } from "../core/types";
+import type { EntityId, WatchError } from "../core/types";
+import { watchError } from "../core/watch-error";
 import type { ForecastType, WeatherForecast, WeatherForecastsData } from "./types";
 
 /**
@@ -24,7 +25,7 @@ export async function fetchForecasts(
 ): Promise<WeatherForecastsData> {
   const forecasts: Partial<Record<ForecastType, WeatherForecast[]>> = {};
   const loading: Partial<Record<ForecastType, boolean>> = {};
-  const errors: Partial<Record<ForecastType, Error | null>> = {};
+  const errors: Partial<Record<ForecastType, WatchError | null>> = {};
   const lastFetched: Partial<Record<ForecastType, number | null>> = {};
 
   const fetchPromises = types.map(async (type) => {
@@ -36,7 +37,7 @@ export async function fetchForecasts(
       lastFetched[type] = Date.now();
       loading[type] = false;
     } catch (error) {
-      errors[type] = error instanceof Error ? error : new Error(String(error));
+      errors[type] = watchError(error);
       forecasts[type] = [];
       loading[type] = false;
       lastFetched[type] = null;

@@ -161,6 +161,20 @@ describe("useHistory with every", () => {
     expect(stats()?.map((b) => b.sum)).toEqual([3]);
   });
 
+  test("an external statistic id is refused with no source call", async () => {
+    const ext = createRoot((d) => {
+      dispose = d;
+      return useHistory(() => "sensor:external_stat", { startTime: START, every: "hour" });
+    });
+    flush();
+    await settle();
+    flush();
+
+    expect(ext.state).toBe("errored");
+    expect(ext.error).toEqual({ kind: "refused" });
+    expect(home.asks).toEqual([]);
+  });
+
   test("refresh asks again quietly and swaps the buckets in when the answer lands", async () => {
     const stats = mount(() => "hour");
     flush();

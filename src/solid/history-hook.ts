@@ -1,4 +1,4 @@
-import type { Kind } from "@glasshome/widget-contract";
+import { ENTITY_ID_PATTERN, type Kind } from "@glasshome/widget-contract";
 import type { Accessor } from "solid-js";
 import {
   createDeferred,
@@ -175,6 +175,7 @@ async function loadStatistics(
   options: StatisticsQueryOptions,
 ): Promise<StatisticValue[]> {
   if (!id) return [];
+  if (!ENTITY_ID_PATTERN.test(id)) throw { kind: "refused" };
   const result = await fetchStatisticsDuringPeriod([id], options);
   return result[id] ?? [];
 }

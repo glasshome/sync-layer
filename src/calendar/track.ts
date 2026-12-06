@@ -1,6 +1,7 @@
 import { mergeRow, storedRow } from "../core/merge";
 import { privilegedConn } from "../core/privileged-conn";
 import type { EntityId } from "../core/types";
+import { watchError } from "../core/watch-error";
 import { decodeCalendarEvents } from "../core/wire";
 import type { CalendarEventsData, CalendarWindowOptions } from "./types";
 
@@ -201,7 +202,7 @@ async function runReconcile(entityId: EntityId): Promise<void> {
     active.delete(entityId);
     amend(entityId, {
       loading: false,
-      error: err instanceof Error ? err : new Error(String(err)),
+      error: watchError(err),
     });
   }
   if (old) {

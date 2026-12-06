@@ -170,7 +170,7 @@ describe("trackCalendarEvents", () => {
     await forceResubscribeCalendars();
 
     flush();
-    expect(state.calendars[CAL]?.error).toBeInstanceOf(Error);
+    expect(state.calendars[CAL]?.error).toEqual({ kind: "failed" });
     expect(state.calendars[CAL]?.loading).toBe(false);
 
     untrack();

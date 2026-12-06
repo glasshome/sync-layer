@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 
-import type { EntityId } from "../core/types";
+import type { EntityId, WatchError } from "../core/types";
 
 // ============================================
 // FORECAST TYPES
@@ -35,7 +35,7 @@ export interface WeatherForecastData {
   /** Loading state */
   loading: boolean;
   /** Error if any */
-  error: Error | null;
+  error: WatchError | null;
   /** Last fetched timestamp */
   lastFetched: number | null;
 }
@@ -51,7 +51,7 @@ export interface WeatherForecastsData {
   /** Loading states by type */
   loading: Partial<Record<ForecastType, boolean>>;
   /** Errors by type */
-  errors: Partial<Record<ForecastType, Error | null>>;
+  errors: Partial<Record<ForecastType, WatchError | null>>;
   /** Last fetched timestamps by type */
   lastFetched: Partial<Record<ForecastType, number | null>>;
 }
