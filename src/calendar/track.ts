@@ -157,16 +157,7 @@ async function runReconcile(entityId: EntityId): Promise<void> {
   const current = active.get(entityId);
 
   if (!list || list.length === 0) {
-    if (current) {
-      active.delete(entityId);
-      try {
-        await current.unsub?.();
-      } catch {
-        // Old subscription may already be dead.
-      }
-    }
-    chains.delete(entityId);
-    mergeRow("calendars", entityId, null);
+    await release(entityId, current);
     return;
   }
 
@@ -205,13 +196,24 @@ async function runReconcile(entityId: EntityId): Promise<void> {
       error: watchError(err),
     });
   }
-  if (old) {
-    try {
-      await old();
-    } catch {
-      // Old subscription may already be dead.
-    }
+  await dropQuietly(old);
+}
+
+async function dropQuietly(unsub: (() => void | Promise<void>) | null | undefined): Promise<void> {
+  try {
+    await unsub?.();
+  } catch {
+    // Old subscription may already be dead.
   }
+}
+
+async function release(entityId: EntityId, current: ActiveSub | undefined): Promise<void> {
+  if (current) {
+    active.delete(entityId);
+    await dropQuietly(current.unsub);
+  }
+  chains.delete(entityId);
+  mergeRow("calendars", entityId, null);
 }
 
 function amend(entityId: EntityId, change: Partial<CalendarEventsData>): void {
