@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { flush } from "solid-js";
 import { resetStore, setState, state } from "../core/store";
 import { bulkAppendHistoryPoints, type HistoryPoint, MAX_HISTORY_POINTS } from "./points";
@@ -142,6 +142,45 @@ describe("history tracking is ref-counted", () => {
 
     expect(isHistoryTracked(ENTITY_ID)).toBe(false);
     expect(state.history[ENTITY_ID]).toBeUndefined();
+  });
+});
+
+describe("history tracking keeps the widest window", () => {
+  const early = { startTime: new Date(0) };
+  const late = { startTime: new Date(3_600_000) };
+  let asked: number;
+  let uninstall: () => void;
+
+  beforeEach(() => {
+    asked = 0;
+    uninstall = installDataSource({
+      history: async () => {
+        asked++;
+        return {};
+      },
+    });
+  });
+
+  afterEach(() => {
+    while (isHistoryTracked(ENTITY_ID)) untrackEntityHistory(ENTITY_ID);
+    uninstall();
+    resetStore();
+  });
+
+  test("a tracker from a later start reuses the held window without asking again", async () => {
+    await trackEntityHistory(ENTITY_ID, early);
+    await trackEntityHistory(ENTITY_ID, late);
+    expect(asked).toBe(1);
+  });
+
+  test("a tracker from an earlier start asks again and both trackers still count", async () => {
+    await trackEntityHistory(ENTITY_ID, late);
+    await trackEntityHistory(ENTITY_ID, early);
+    expect(asked).toBe(2);
+    untrackEntityHistory(ENTITY_ID);
+    expect(isHistoryTracked(ENTITY_ID)).toBe(true);
+    untrackEntityHistory(ENTITY_ID);
+    expect(isHistoryTracked(ENTITY_ID)).toBe(false);
   });
 });
 

@@ -169,7 +169,7 @@ describe("useEntityHistory hands out plain history", () => {
     const seen: (string | undefined)[] = [];
     let plain = false;
     const dispose = createRoot((dispose) => {
-      const history = useEntityHistory(SENSOR);
+      const history = useEntityHistory(() => SENSOR, { startTime: START });
       createEffect(
         () => history()?.timeline,
         (timeline) => {
@@ -194,7 +194,7 @@ describe("useEntityHistory hands out plain history", () => {
     await trackEntityHistory(SENSOR, { startTime: START });
     const seen: number[] = [];
     const dispose = createRoot((dispose) => {
-      const history = useEntityHistory(SENSOR);
+      const history = useEntityHistory(() => SENSOR, { startTime: START });
       createEffect(
         () => history()?.timeline,
         (timeline) => void seen.push(timeline?.length ?? -1),

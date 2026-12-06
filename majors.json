@@ -53,11 +53,6 @@
       "what": "hassMediaUrl maps absolute http(s) URLs to /ha-proxy/media?url= instead of passing them through"
     },
     {
-      "id": "L-W-214",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "Store keeps the widest window any tracker asked; each reader gets its own startTime slice"
-    },
-    {
       "id": "L-W-215",
       "targets": ["sync-layer@1.0.0", "widget-sdk@2.0.0"],
       "what": "MAX_HISTORY_POINTS and bucketing rule define exported cap"
@@ -66,11 +61,6 @@
       "id": "L-W-216",
       "targets": ["sync-layer@1.0.0", "widget-sdk@2.0.0"],
       "what": "Live points re-bucket so history keeps the asked window instead of newest 5,760 points"
-    },
-    {
-      "id": "L-W-217",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "Queue past MAX_IN_FLIGHT, keep MAX_TRACKERS refusal; widget shows refusal as an error state"
     },
     {
       "id": "L-W-218",

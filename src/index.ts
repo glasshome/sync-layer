@@ -17,7 +17,9 @@ export type {
   DeviceView,
   EntityDomain,
   EntityId,
+  EntityRef,
   EntityView,
+  WatchError,
 } from "./core/types";
 
 // ============================================

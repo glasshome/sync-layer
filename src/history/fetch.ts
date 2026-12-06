@@ -5,6 +5,7 @@
  */
 
 import { dataSource } from "../core/data-source";
+import { watchError } from "../core/watch-error";
 import type { EntityId } from "../core/types";
 import { historyStateToTimeline } from "./points";
 import type {
@@ -71,7 +72,7 @@ export async function fetchEntityHistory(
       timeline: [],
       entityHistory: [],
       loading: false,
-      error: error instanceof Error ? error : new Error(String(error)),
+      error: watchError(error),
       lastFetched: null,
     };
   }

@@ -32,7 +32,9 @@ export {
   useTurnOn,
   useUnitSystem,
 } from "./hooks";
+export { useHistory } from "./history-hook";
 export type { StatisticsResource } from "./hooks";
+export type { HistoryEvery, HistoryView, HistoryWindow, TimelinePoint } from "./history-hook";
 export type { WidgetHassConfig } from "../core/widget-config";
 
 // ============================================

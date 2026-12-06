@@ -10,10 +10,19 @@
  */
 
 import type { AreaEntry, DeviceEntry, EntityCategory } from "@glasshome/ha-types";
+import type { Kind } from "@glasshome/widget-contract";
 
 // ============================================
 // BASIC TYPES
 // ============================================
+
+/** What a watch reports when its source fails: a kind, never an Error or its message. */
+export type WatchError = { kind: "refused" | "failed" | (string & {}) };
+
+/** What `field.entity(kind)` stores: no entity, or one id. */
+export type EntityRef<K extends Kind> = (readonly [] | readonly [string]) & {
+  readonly __kind?: K;
+};
 
 /**
  * Unique entity identifier (e.g., "light.living_room")

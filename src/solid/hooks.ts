@@ -13,11 +13,11 @@
 
 import type { HassUnitSystem } from "@glasshome/ha-types";
 import type { Accessor } from "solid-js";
-import { createDeferred, createEffect, createMemo, isPending, mapArray, refresh } from "solid-js";
+import { createEffect, createMemo, mapArray } from "solid-js";
 import type { CameraStreamData } from "../camera/types";
-import type { AreaView, ConnectionState, EntityView, HassEntity } from "../core/types";
+import type { AreaView, ConnectionState, EntityView, HassEntity, WatchError } from "../core/types";
 import type { StatisticsQueryOptions, StatisticValue } from "../history/statistics";
-import type { EntityHistoryData } from "../history/types";
+import { useHistory } from "./history-hook";
 import type { ForecastType, WeatherForecastsData } from "../weather/types";
 import type { GlassHomeState } from "../core/store";
 // Relative, not the package's own entry. Importing values from
@@ -36,7 +36,6 @@ import { dataSource } from "../core/data-source";
 import { deepEqual } from "../core/equal";
 import { pickWidgetConfig, type WidgetHassConfig } from "../core/widget-config";
 import type { CalendarEventsData, CalendarWindowOptions } from "../calendar/types";
-import { fetchStatisticsDuringPeriod } from "../history/statistics";
 import { state } from "../core/store";
 
 function registerAll(ids: readonly string[]): () => void {
@@ -50,7 +49,7 @@ function registerAll(ids: readonly string[]): () => void {
 export interface StatisticsResource {
   (): StatisticValue[] | undefined;
   readonly loading: boolean;
-  readonly error: unknown;
+  readonly error: WatchError | null;
   readonly latest: StatisticValue[] | undefined;
   readonly state: "pending" | "ready" | "refreshing" | "errored";
   /** Asks again for the same window, keeping the shown buckets and `loading` unchanged until the answer lands. */
@@ -268,87 +267,19 @@ export function useArea(areaId: Accessor<string> | string): Accessor<AreaView | 
 // EXTENDED DATA HOOKS
 // ============================================
 
-/**
- * Get reactive entity history data.
- *
- * History data is populated into the store via subscriptions;
- * this hook reads it reactively and hands out plain arrays.
- */
-export function useEntityHistory(
-  entityId: Accessor<string> | string,
-): Accessor<EntityHistoryData | undefined> {
-  const getId = typeof entityId === "function" ? entityId : () => entityId;
-  return createMemo(() => {
-    const held = state.history[getId()];
-    return (
-      held && {
-        entityId: held.entityId,
-        timeline: held.timeline,
-        entityHistory: held.entityHistory,
-        loading: held.loading,
-        error: held.error,
-        lastFetched: held.lastFetched,
-      }
-    );
-  });
-}
+/** The change list of one entity, tracked while mounted; the same call as `useHistory`. */
+export const useEntityHistory = useHistory;
 
-/**
- * Get reactive long-term statistics for a statistic id.
- *
- * Fetches via `recorder/statistics_during_period` and re-fetches whenever the
- * statistic id or options change, keeping the last buckets until the answer
- * lands. The returned Resource exposes `.loading` and `.error` alongside the
- * value accessor.
- */
+/** Long-term statistics of one id: `useHistory` with `every` for the period. */
 export function useEntityStatistics(
   statisticId: Accessor<string> | string,
   options: Accessor<StatisticsQueryOptions> | StatisticsQueryOptions,
 ): StatisticsResource {
-  const getId = typeof statisticId === "function" ? statisticId : () => statisticId;
-  const getOptions = typeof options === "function" ? options : () => options;
-
-  const answer = createDeferred<StatisticsAnswer | undefined>(
-    (prev) =>
-      loadStatistics(getId(), getOptions()).then(
-        (values) => ({ values }),
-        (cause: unknown) => ({ values: prev?.values, failed: { cause } }),
-      ),
-    { loadingValue: undefined },
-  );
-  const loading = () => answer() === undefined || isPending(answer);
-
-  const read = () => {
-    const failed = answer()?.failed;
-    if (failed) throw failed.cause;
-    return answer()?.values;
-  };
-  return Object.defineProperties(read, {
-    loading: { get: loading },
-    error: { get: () => answer()?.failed?.cause },
-    latest: { get: () => answer()?.values },
-    state: {
-      get: () => {
-        if (loading()) return answer()?.values === undefined ? "pending" : "refreshing";
-        return answer()?.failed ? "errored" : "ready";
-      },
-    },
-    refresh: { value: () => void refresh(answer) },
-  }) as StatisticsResource;
-}
-
-interface StatisticsAnswer {
-  values: StatisticValue[] | undefined;
-  failed?: { cause: unknown };
-}
-
-async function loadStatistics(
-  id: string,
-  options: StatisticsQueryOptions,
-): Promise<StatisticValue[]> {
-  if (!id) return [];
-  const result = await fetchStatisticsDuringPeriod([id], options);
-  return result[id] ?? [];
+  const asked = () => (typeof options === "function" ? options() : options);
+  return useHistory(typeof statisticId === "function" ? statisticId : () => statisticId, () => {
+    const { period, ...window } = asked();
+    return { ...window, every: period };
+  });
 }
 
 /**

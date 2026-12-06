@@ -3,7 +3,7 @@ import { createRoot, createSignal, flush } from "solid-js";
 import type { HaLink } from "../core/store";
 import { setPrivilegedConn } from "../core/privileged-conn";
 import { settle } from "../testing/ha-wire";
-import { useEntityStatistics } from "./hooks";
+import { useHistory } from "./history-hook";
 import { installDataSource } from "../core/data-source";
 import { homeAssistantSource } from "../sources/home-assistant";
 installDataSource(homeAssistantSource);
@@ -58,11 +58,14 @@ afterEach(() => {
 function mount(period: () => "hour" | "day") {
   return createRoot((d) => {
     dispose = d;
-    return useEntityStatistics(ID, () => ({ startTime: START, period: period() }));
+    return useHistory(
+      () => ID,
+      () => ({ startTime: START, every: period() }),
+    );
   });
 }
 
-describe("useEntityStatistics", () => {
+describe("useHistory with every", () => {
   test("loads, then holds the buckets Home Assistant sent", async () => {
     const stats = mount(() => "hour");
     flush();
@@ -145,7 +148,7 @@ describe("useEntityStatistics", () => {
     flush();
 
     expect(stats.loading).toBe(false);
-    expect(stats.error).toBeInstanceOf(Error);
+    expect(stats.error).toEqual({ kind: "failed" });
     expect(() => stats()).toThrow("recorder down");
 
     setPeriod("day");
@@ -154,7 +157,7 @@ describe("useEntityStatistics", () => {
     await settle();
     flush();
 
-    expect(stats.error).toBeUndefined();
+    expect(stats.error).toBeNull();
     expect(stats()?.map((b) => b.sum)).toEqual([3]);
   });
 
@@ -185,7 +188,10 @@ describe("useEntityStatistics", () => {
     let start = START;
     const stats = createRoot((d) => {
       dispose = d;
-      return useEntityStatistics(ID, () => ({ startTime: start, period: "day" }));
+      return useHistory(
+        () => ID,
+        () => ({ startTime: start, every: "day" as const }),
+      );
     });
     flush();
     home.asks[0]?.answer([bucket(0, 1)]);

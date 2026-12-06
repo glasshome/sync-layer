@@ -7,7 +7,7 @@
  * @packageDocumentation
  */
 
-import type { EntityId } from "../core/types";
+import type { EntityId, WatchError } from "../core/types";
 
 // ============================================
 // HISTORY STATE TYPES
@@ -64,7 +64,7 @@ export interface EntityHistoryData {
   /** Loading state */
   loading: boolean;
   /** Error if any */
-  error: Error | null;
+  error: WatchError | null;
   /** Last fetched timestamp */
   lastFetched: number | null;
 }
