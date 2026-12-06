@@ -2,6 +2,7 @@ import { DEVICE_CLASSES, type Kind } from "@glasshome/widget-contract";
 import type { EntityView, RawEntityView } from "../core/types";
 import { abilitiesOf } from "./abilities";
 import { type Attributes, defined, flag, kelvinOf, num, text, texts } from "./attributes";
+import { state } from "../core/store";
 import { hassMediaUrl } from "./media-url";
 import { isOn, kindOf, readState } from "./reading";
 
@@ -189,13 +190,13 @@ export function toEntityView(raw: RawEntityView): EntityView {
   // An id with no kind keeps its own prefix, so `./hass` readers still reach its raw view.
   const kind = kindOf(raw.id) ?? (raw.domain as Kind);
   const a: Attributes = raw.attributes;
-  const { state, reach } = readState(raw.state);
+  const { state: reading, reach } = readState(raw.state);
   const view: Fields = {
     id: raw.id,
     kind,
-    state,
+    state: reading,
     reach,
-    on: isOn(kind, state, reach),
+    on: isOn(kind, reading, reach),
     name: raw.name,
     friendlyName: raw.friendlyName,
     areaId: raw.areaId,
@@ -208,8 +209,13 @@ export function toEntityView(raw: RawEntityView): EntityView {
     labels: raw.labels,
     aliases: raw.aliases,
     battery: num(a.battery_level),
-    ...READERS[kind]?.(a, state),
-    ...abilitiesOf(kind, a, raw.supportedFeatures ?? num(a.supported_features) ?? 0),
+    ...READERS[kind]?.(a, reading),
+    ...abilitiesOf(
+      kind,
+      a,
+      raw.supportedFeatures ?? num(a.supported_features) ?? 0,
+      state.config?.unit_system?.temperature?.includes("F") ?? false,
+    ),
   };
   if (view.battery === undefined) delete view.battery;
   addLoadables(view, kind, raw.id, a);

@@ -258,7 +258,7 @@ export type EntityView<K extends Kind = Kind> = {
   areaId: AreaId | null;
   deviceId: DeviceId | null;
   icon: string | null;
-  deviceClass: DeviceClassOf<K> | null;
+  deviceClass: Exclude<DeviceClassOf<K>, undefined> | null;
   unitOfMeasurement: string | null;
   lastChanged: Date;
   lastUpdated: Date;

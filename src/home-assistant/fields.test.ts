@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { flush } from "solid-js";
+import { resetStore, setState } from "../core/store";
 import type { HassEntity } from "../core/types";
 import { buildEntityView, rawEntityView } from "../entities/views";
 import { rawEntityViewOf } from "./fields";
@@ -196,6 +198,19 @@ describe("the typed view", () => {
       homeAssistantAdapter.toEntityView(raw("climate.hall", "heat", { hvac_action: "heating" }))
         .activity,
     ).toBe("heating");
+  });
+
+  test("a setpoint with no step of its own moves a whole degree in a Fahrenheit home", () => {
+    const hall = () =>
+      homeAssistantAdapter.toEntityView(raw("climate.hall", "heat", { min_temp: 45, max_temp: 95 }))
+        .range.setpoint;
+    expect(hall()).toEqual({ min: 45, max: 95, step: 0.5 });
+    setState((s) => {
+      s.config = { unit_system: { temperature: "°F" } } as never;
+    });
+    flush();
+    expect(hall()).toEqual({ min: 45, max: 95, step: 1 });
+    resetStore();
   });
 
   test("a fan with no speed takes no level", () => {

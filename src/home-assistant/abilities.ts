@@ -74,7 +74,11 @@ function fan(a: Attributes, features: number): Abilities {
 
 const CLIMATE = { target: 1, targetRange: 2, fanMode: 8, preset: 16, off: 128, on: 256 } as const;
 
-function climate(a: Attributes, features: number): Abilities {
+/** Home Assistant's step when an entity names none: a whole degree in a Fahrenheit home, else a half. */
+const setpointStep = (a: Attributes, fahrenheit: boolean) =>
+  num(a.target_temp_step) ?? (fahrenheit ? 1 : 0.5);
+
+function climate(a: Attributes, features: number, fahrenheit: boolean): Abilities {
   const modes = texts(a.hvac_modes);
   return {
     can: {
@@ -85,13 +89,13 @@ function climate(a: Attributes, features: number): Abilities {
       fanMode: hasBit(features, CLIMATE.fanMode),
     },
     options: compact({ mode: modes, preset: texts(a.preset_modes), fanMode: texts(a.fan_modes) }),
-    range: compact({ setpoint: span(a.min_temp, a.max_temp, num(a.target_temp_step) ?? 0.5) }),
+    range: compact({ setpoint: span(a.min_temp, a.max_temp, setpointStep(a, fahrenheit)) }),
   };
 }
 
 const WATER_HEATER = { target: 1, mode: 2, power: 8 } as const;
 
-function waterHeater(a: Attributes, features: number): Abilities {
+function waterHeater(a: Attributes, features: number, fahrenheit: boolean): Abilities {
   return {
     can: {
       power: hasBit(features, WATER_HEATER.power),
@@ -99,7 +103,7 @@ function waterHeater(a: Attributes, features: number): Abilities {
       mode: hasBit(features, WATER_HEATER.mode),
     },
     options: compact({ mode: texts(a.operation_list) }),
-    range: compact({ setpoint: span(a.min_temp, a.max_temp, num(a.target_temp_step) ?? 0.5) }),
+    range: compact({ setpoint: span(a.min_temp, a.max_temp, setpointStep(a, fahrenheit)) }),
   };
 }
 
@@ -188,11 +192,13 @@ function mediaPlayer(a: Attributes, features: number): Abilities {
 
 const NONE: Abilities = Object.freeze({ can: {}, options: {}, range: {} });
 
+type Reader = (a: Attributes, features: number, fahrenheit: boolean) => Abilities;
+
 const only =
-  (command: Command): ((a: Attributes, features: number) => Abilities) =>
+  (command: Command): Reader =>
   () => ({ can: { [command]: true }, options: {}, range: {} });
 
-const ABILITIES: { readonly [K in Kind]?: (a: Attributes, features: number) => Abilities } = {
+const ABILITIES: { readonly [K in Kind]?: Reader } = {
   light,
   fan,
   climate,
@@ -221,6 +227,11 @@ const ABILITIES: { readonly [K in Kind]?: (a: Attributes, features: number) => A
 };
 
 /** Which commands an entity takes, the words a command picks from, and the span a ranged one moves in. */
-export function abilitiesOf(kind: Kind, a: Attributes, features: number): Abilities {
-  return ABILITIES[kind]?.(a, features) ?? NONE;
+export function abilitiesOf(
+  kind: Kind,
+  a: Attributes,
+  features: number,
+  fahrenheit: boolean,
+): Abilities {
+  return ABILITIES[kind]?.(a, features, fahrenheit) ?? NONE;
 }
