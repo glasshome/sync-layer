@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
@@ -186,4 +186,37 @@ test("./solid carries no dead name (03.4)", async () => {
 test("solid-js is a required peer", async () => {
   const pkg = await import("../package.json");
   expect(pkg.peerDependenciesMeta?.["solid-js"]?.optional).not.toBe(true);
+});
+
+describe("README", () => {
+  const readme = readFileSync(resolve(import.meta.dir, "..", "README.md"), "utf8");
+  const pkg = JSON.parse(readFileSync(resolve(import.meta.dir, "..", "package.json"), "utf8"));
+  const subpaths = Object.keys(pkg.exports)
+    .filter((key: string) => key !== "./package.json")
+    .map((key: string) => (key === "." ? "" : key.slice(1)));
+  const sections = readme.split(/^### /m).slice(1);
+  const sectionOf = (subpath: string) =>
+    sections.find((section) => section.startsWith(`\`@glasshome/sync-layer${subpath}\``));
+
+  test("every entry has a section with one audience word", () => {
+    for (const subpath of subpaths) {
+      const section = sectionOf(subpath);
+      expect(section).toBeDefined();
+      const words = ["widget-reachable", "host", "guest"].filter((word) =>
+        new RegExp(`^Audience: ${word}\\.`, "m").test(section ?? ""),
+      );
+      expect(words).toHaveLength(1);
+    }
+  });
+
+  test("host, guest, worker and demo promise no semver (R-64)", () => {
+    for (const subpath of ["/host", "/guest", "/worker", "/demo"])
+      expect(sectionOf(subpath)).toContain("no semver promise");
+  });
+
+  test("names no entry that does not exist", () => {
+    expect(readme).not.toContain("./testing");
+    expect(readme).not.toContain("/testing");
+    expect(readme).not.toContain("demo-ids");
+  });
 });
