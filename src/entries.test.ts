@@ -178,9 +178,16 @@ test("./solid carries no dead name (03.4)", async () => {
     "byDevice",
     "byFloor",
     "byLabel",
+    "byDomain",
+    "byKind",
+    "useTemperatureUnit",
   ])
     expect(solid).not.toHaveProperty(name);
-  expect(solid).toHaveProperty("byDomain");
+});
+
+test("./host and ./guest carry byDomain, the settings picker's index", async () => {
+  expect(await import("./host")).toHaveProperty("byDomain");
+  expect(await import("./guest")).toHaveProperty("byDomain");
 });
 
 test("solid-js is a required peer", async () => {

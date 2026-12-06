@@ -8,6 +8,7 @@ import { createShared } from "../core/shared";
 // package's own entry loads a second copy of the store.
 import { state } from "../core/store";
 import { extractDomain } from "../core/types";
+import { homeAssistantAdapter } from "../home-assistant";
 
 type EntityIdsBy = Record<string, string[]>;
 
@@ -54,10 +55,19 @@ function groupByLabel(): EntityIdsBy {
   return result;
 }
 
-/** Entity IDs grouped by domain (e.g., "light" -> ["light.living_room", ...]) */
-export const byDomain: Accessor<EntityIdsBy> = sharedIndex(() =>
-  groupBy(Object.keys(state.entities), (id) => extractDomain(id)),
-);
+function groupByDomainAndKind(): EntityIdsBy {
+  const result: EntityIdsBy = {};
+  for (const id of Object.keys(state.entities).sort()) {
+    const domain = extractDomain(id);
+    if (domain) (result[domain] ??= []).push(id);
+    const kind = homeAssistantAdapter.kindOf(id);
+    if (kind && kind !== domain) (result[kind] ??= []).push(id);
+  }
+  return result;
+}
+
+/** Entity IDs grouped by domain, sorted; an aliased id is also listed under its kind. */
+export const byDomain: Accessor<EntityIdsBy> = sharedIndex(groupByDomainAndKind);
 
 /** Entity IDs grouped by area (via entity registry area_id) */
 export const byArea: Accessor<EntityIdsBy> = sharedIndex(() =>

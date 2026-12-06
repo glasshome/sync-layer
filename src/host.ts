@@ -33,6 +33,7 @@ export type { CommandFacts, EntityCommandRpc } from "./commands/types";
 export { withCommandFacts } from "./home-assistant/command-facts";
 export type { RawEntityView } from "./core/types";
 export { rawEntityView } from "./entities/views";
+export { byDomain } from "./solid/indices";
 export { getRawEntityView, rawEntityData } from "./solid/raw-entity-data";
 export { homeAssistantAdapter, stateAttribute } from "./home-assistant";
 export {

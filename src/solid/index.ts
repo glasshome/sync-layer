@@ -26,7 +26,6 @@ export {
   useHassConfig,
   useService,
   useStore,
-  useTemperatureUnit,
   useToggle,
   useTurnOff,
   useTurnOn,
@@ -37,12 +36,6 @@ export type { HomeFacts } from "../home/use-home";
 export type { Daylight, DaylightPhase } from "../home/daylight";
 export type { ZonedTime } from "../home/zoned-time";
 export { useHistory } from "./history-hook";
-export type { StatisticsResource } from "./hooks";
+export type { EntityQuery, EntityTarget, StatisticsResource } from "./hooks";
 export type { HistoryEvery, HistoryView, HistoryWindow, TimelinePoint } from "./history-hook";
 export type { WidgetHassConfig } from "../core/widget-config";
-
-// ============================================
-// DERIVED INDICES
-// ============================================
-
-export { byDomain } from "./indices";

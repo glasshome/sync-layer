@@ -10,5 +10,6 @@ export { historyStateToTimeline } from "./history/points";
 export type { EntityCommandRpc } from "./commands/types";
 export type { RawEntityView } from "./core/types";
 export { rawEntityView } from "./entities/views";
+export { byDomain } from "./solid/indices";
 export { getRawEntityView, rawEntityData } from "./solid/raw-entity-data";
 export { stateAttribute } from "./home-assistant/fields";

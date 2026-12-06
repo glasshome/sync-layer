@@ -27,6 +27,7 @@ import type {
 } from "../core/types";
 import type { StatisticsQueryOptions, StatisticValue } from "../history/statistics";
 import { entityIdOf } from "./entity-target";
+import { byDomain } from "./indices";
 import { useHistory } from "./history-hook";
 import type { ForecastType, WeatherForecastsData } from "../weather/types";
 import type { GlassHomeState } from "../core/store";
@@ -37,7 +38,7 @@ import type { GlassHomeState } from "../core/store";
 // has a runtime detector for exactly this (`__GH_SYNC_LAYER_STORE__`) and it
 // fires the moment one module reaches the store relatively. Same class as
 // finding 45, inside the package this time. Reach your own modules by path.
-import { areaViewEquals, buildAreaView, getAreaViews } from "../entities/area-views";
+import { areaEntityIds, areaViewEquals, buildAreaView, getAreaViews } from "../entities/area-views";
 import { entityViewEquals, getEntityView } from "../entities/views";
 import { refreshStream } from "../camera/query";
 import { callService, toggle, turnOff, turnOn } from "../commands/service";
@@ -86,11 +87,32 @@ export function useEntity<K extends Kind>(
   return createMemo(() => (id() ? viewOf<K>(id()) : undefined), { equals: entityViewEquals });
 }
 
-/** Reactive views of several entities, each registered for live updates while mounted. */
-export function useEntities<K extends Kind>(
-  ids: Accessor<EntityList<K> | readonly string[] | undefined>,
+/** Which entities a query names: a kind (aliases included), an area, both (the overlap), or neither (every entity held). */
+export type EntityQuery<K extends Kind = Kind> = { kind?: K; area?: string };
+
+export type EntityTarget<K extends Kind> = EntityList<K> | readonly string[] | EntityQuery<K>;
+
+/** A query reads only ids the store holds, so a realm never registers an entity it was not granted. */
+function queryIds(query: EntityQuery): string[] {
+  const held = query.kind ? (byDomain()[query.kind] ?? []) : Object.keys(state.entities);
+  const inArea = query.area ? new Set(areaEntityIds(query.area)) : undefined;
+  const ids = inArea ? held.filter((id) => inArea.has(id) && id in state.entities) : [...held];
+  return ids.sort();
+}
+
+function idsOf(target: EntityTarget<Kind> | undefined): string[] {
+  if (!target) return [];
+  return Array.isArray(target) ? [...target] : queryIds(target as EntityQuery);
+}
+
+/**
+ * Reactive views of several entities, each registered for live updates while mounted.
+ * The target is ids (kept in the order given) or a query (sorted by id).
+ */
+export function useEntities<K extends Kind = Kind>(
+  target: EntityTarget<K> | Accessor<EntityTarget<K> | undefined>,
 ): Accessor<readonly EntityView<K>[]> {
-  const list = createMemo(() => [...(ids() ?? [])], {
+  const list = createMemo(() => idsOf(typeof target === "function" ? target() : target), {
     equals: (a, b) => a.length === b.length && a.every((id, i) => id === b[i]),
   });
   createEffect(list, registerAll);
@@ -157,11 +179,6 @@ export function useHassConfig(): Accessor<WidgetHassConfig | null> {
 /** Reactive HA unit system (length/mass/temperature/volume), or null until loaded. */
 export function useUnitSystem(): Accessor<HassUnitSystem | null> {
   return createMemo(() => state.config?.unit_system ?? null);
-}
-
-/** Reactive temperature unit from HA config, including the degree sign. Defaults to "°C". */
-export function useTemperatureUnit(): Accessor<string> {
-  return createMemo(() => state.config?.unit_system.temperature ?? "°C");
 }
 
 /** Reactive UI locale (BCP 47 tag) from HA config. Defaults to "en". */

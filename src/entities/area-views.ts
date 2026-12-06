@@ -153,6 +153,11 @@ function assembleAreaView(areaId: AreaId, membership: AreaMembership): AreaView 
   };
 }
 
+/** The ids of the entities one area holds, without building its views. */
+export function areaEntityIds(areaId: AreaId): readonly EntityId[] {
+  return state.areas[areaId] ? membershipFor(areaId).entityIds : [];
+}
+
 /**
  * Build an AreaView for a single area from registry data.
  */

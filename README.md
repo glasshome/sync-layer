@@ -29,7 +29,7 @@ Audience: widget-reachable. Entity, area and device types (`EntityView`, `AreaVi
 
 ### `@glasshome/sync-layer/solid`
 
-Audience: widget-reachable. SolidJS hooks: `useEntity`, `useEntities`, `useArea`, `useAreas`, `useConnection`, `useHistory`, `useEntityHistory`, `useEntityStatistics`, `useForecast`, `useCalendarEvents`, `useCamera`, `useService`, `useToggle`, `useTurnOn`, `useTurnOff`, `useHassConfig`, `useUnitSystem`, `useTemperatureUnit`, `useCurrency`, `useStore` and `byDomain`.
+Audience: widget-reachable. SolidJS hooks: `useEntity`, `useEntities`, `useArea`, `useAreas`, `useConnection`, `useHistory`, `useEntityHistory`, `useEntityStatistics`, `useForecast`, `useCalendarEvents`, `useCamera`, `useService`, `useToggle`, `useTurnOn`, `useTurnOff`, `useHassConfig`, `useUnitSystem`, `useCurrency` and `useStore`. `useEntities` takes ids or a query, `{ kind, area }`, and a `switch` query lists the helper switches too.
 
 ```typescript
 import { useEntity, useConnection } from "@glasshome/sync-layer/solid";
