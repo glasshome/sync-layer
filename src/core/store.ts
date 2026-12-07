@@ -61,6 +61,8 @@ export interface GlassHomeState {
   // in `./privileged-conn`, which is not exported.
   /** Current connection state */
   connectionState: ConnectionState;
+  /** True once the first full load of the home has finished; it stays true across a dropped link and resets on a fresh load. */
+  entitiesLoaded: boolean;
   /** Connection error (if any) */
   connectionError: Error | null;
   /** Home Assistant base URL */
@@ -118,6 +120,7 @@ export interface GlassHomeState {
 const emptyState = (): GlassHomeState => ({
   // Connection
   connectionState: "disconnected",
+  entitiesLoaded: false,
   connectionError: null,
   hassUrl: null,
   mediaProxyBase: null,

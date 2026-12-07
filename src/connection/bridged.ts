@@ -23,6 +23,7 @@ export async function attachBridgeToStore(
   setPrivilegedConn(bridge.conn);
   setLocalState("hassUrl", hassUrl.replace(/\/$/, ""));
   setLocalState("mediaProxyBase", mediaProxyBase ?? null);
+  setLocalState("entitiesLoaded", false);
   setLocalState("connectionState", "connected");
   setLocalState("connectionError", null);
 
@@ -53,4 +54,5 @@ export async function reloadAfterBridgeReconnect(bridge: HaBridge): Promise<void
 export function detachBridgeFromStore(): void {
   setPrivilegedConn(null);
   setLocalState("connectionState", "disconnected");
+  setLocalState("entitiesLoaded", false);
 }

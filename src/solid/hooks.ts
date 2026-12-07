@@ -159,10 +159,13 @@ export function useEntityState(
 export function useConnection(): {
   status: Accessor<ConnectionState>;
   isConnected: Accessor<boolean>;
+  /** True once the home's first full load has finished, and through a dropped link after it. */
+  isLoaded: Accessor<boolean>;
 } {
   const status: Accessor<ConnectionState> = createMemo(() => state.connectionState);
   const isConnected: Accessor<boolean> = createMemo(() => state.connectionState === "connected");
-  return { status, isConnected };
+  const isLoaded: Accessor<boolean> = createMemo(() => state.entitiesLoaded);
+  return { status, isConnected, isLoaded };
 }
 
 // ============================================
