@@ -298,4 +298,15 @@ describe("the typed view", () => {
     const unread = homeAssistantAdapter.toEntityView(raw("sensor.power", "unknown", {}));
     expect([unread.state, unread.reach, unread.on]).toEqual([null, "online", false]);
   });
+
+  test("a camera's stream names the live transport it advertises, and none when it advertises none", () => {
+    const live = (attributes: Record<string, unknown>) =>
+      homeAssistantAdapter.toEntityView(
+        raw("camera.door", "idle", { access_token: "t", ...attributes }),
+      ).stream?.live;
+    expect(live({ frontend_stream_type: "web_rtc" })).toBe("webrtc");
+    expect(live({ frontend_stream_type: "hls" })).toBe("hls");
+    expect(live({ frontend_stream_type: "rtsp" })).toBeUndefined();
+    expect(live({})).toBeUndefined();
+  });
 });

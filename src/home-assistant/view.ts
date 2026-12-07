@@ -161,6 +161,8 @@ function deviceClassOf(kind: Kind, value: string | null | undefined): string | n
   return value && known?.includes(value) ? value : null;
 }
 
+const LIVE: Readonly<Record<string, "webrtc" | "hls">> = { web_rtc: "webrtc", hls: "hls" };
+
 /** The camera's snapshot path, from its picture or else its id and token. */
 function snapshotPath(id: string, a: Attributes): string | undefined {
   const picture = text(a.entity_picture);
@@ -182,9 +184,16 @@ function addLoadables(
   const snapshot = kind === "camera" ? snapshotPath(id, a) : undefined;
   if (snapshot === undefined) return;
   const mjpeg = snapshot.replace("/api/camera_proxy/", "/api/camera_proxy_stream/");
+  const advertised = text(a.frontend_stream_type);
+  const live =
+    advertised !== undefined && Object.hasOwn(LIVE, advertised) ? LIVE[advertised] : undefined;
   Object.defineProperty(view, "stream", {
     enumerable: true,
-    get: () => ({ snapshot: hassMediaUrl(snapshot), mjpeg: hassMediaUrl(mjpeg) }),
+    get: () => ({
+      snapshot: hassMediaUrl(snapshot),
+      mjpeg: hassMediaUrl(mjpeg),
+      ...(live && { live }),
+    }),
   });
 }
 

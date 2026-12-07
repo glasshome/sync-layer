@@ -308,7 +308,8 @@ export type KindEntityView<K extends Kind> = {
   source?: string;
   battery?: number;
   picture?: string;
-  stream?: { snapshot: string; mjpeg?: string };
+  /** `live` names the live transport the camera offers, when it offers one. */
+  stream?: { snapshot: string; mjpeg?: string; live?: "webrtc" | "hls" };
   brand?: string;
   model?: string;
   motionDetection?: boolean;
