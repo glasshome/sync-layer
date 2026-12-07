@@ -11,10 +11,8 @@
  * @packageDocumentation
  */
 
-import type { HassUnitSystem } from "@glasshome/ha-types";
 import type { Accessor } from "solid-js";
 import { createEffect, createMemo, mapArray, untrack } from "solid-js";
-import type { CameraStreamData } from "../camera/types";
 import type { Kind } from "@glasshome/widget-contract";
 import type {
   AreaView,
@@ -28,7 +26,6 @@ import type {
 import type { StatisticValue } from "../history/statistics";
 import { entityIdOf } from "./entity-target";
 import { byDomain } from "./indices";
-import { useHistory } from "./history-hook";
 import type { ForecastType, WeatherForecastsData } from "../weather/types";
 import type { GlassHomeState } from "../core/store";
 // Relative, not the package's own entry. Importing values from
@@ -40,7 +37,6 @@ import type { GlassHomeState } from "../core/store";
 // finding 45, inside the package this time. Reach your own modules by path.
 import { areaEntityIds, areaViewEquals, buildAreaView, getAreaViews } from "../entities/area-views";
 import { entityViewEquals, getEntityView } from "../entities/views";
-import { refreshStream } from "../camera/query";
 import { registerEntity } from "../connection/subscription-manager";
 import { dataSource } from "../core/data-source";
 import { deepEqual } from "../core/equal";
@@ -178,19 +174,9 @@ export function useHassConfig(): Accessor<WidgetHassConfig | null> {
   });
 }
 
-/** Reactive HA unit system (length/mass/temperature/volume), or null until loaded. */
-export function useUnitSystem(): Accessor<HassUnitSystem | null> {
-  return createMemo(() => state.config?.unit_system ?? null);
-}
-
 /** Reactive UI locale (BCP 47 tag) from HA config. Defaults to "en". */
 export function useLocale(): Accessor<string> {
   return createMemo(() => state.config?.language || "en");
-}
-
-/** Reactive currency (ISO 4217) from HA config. Defaults to "USD". */
-export function useCurrency(): Accessor<string> {
-  return createMemo(() => state.config?.currency || "USD");
 }
 
 // ============================================
@@ -268,26 +254,6 @@ export function useArea(areaId: Accessor<string> | string): Accessor<AreaView | 
 // ============================================
 // EXTENDED DATA HOOKS
 // ============================================
-
-/** The change list of one entity, tracked while mounted; the same call as `useHistory`. */
-export const useEntityHistory = useHistory;
-
-/**
- * Get reactive camera stream data.
- */
-export function useCamera(entityId: Accessor<string> | string): {
-  stream: Accessor<CameraStreamData | null>;
-  refresh: () => void;
-} {
-  const getId = typeof entityId === "function" ? entityId : () => entityId;
-  return {
-    stream: createMemo(() => state.streams[getId()] ?? null),
-    refresh: () => {
-      const id = getId();
-      if (id) void refreshStream(id);
-    },
-  };
-}
 
 /**
  * Live calendar events for one calendar entity.

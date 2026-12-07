@@ -4,7 +4,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 // because the host serves that entry to widget bundles (finding 46).
 import { resetStore, setState } from "../core/store";
 import { createRoot, flush } from "solid-js";
-import { useCurrency, useHassConfig, useLocale, useUnitSystem } from "./hooks";
+import { useHassConfig, useLocale } from "./hooks";
 
 function makeConfig(overrides: Partial<HassConfig>): HassConfig {
   return {
@@ -52,17 +52,15 @@ describe("config localization hooks", () => {
     });
   });
 
-  test("default to °C / en / USD when no config is loaded", () => {
+  test("default to en when no config is loaded", () => {
     createRoot((dispose) => {
       expect(useHassConfig()()).toBeNull();
-      expect(useUnitSystem()()).toBeNull();
       expect(useLocale()()).toBe("en");
-      expect(useCurrency()()).toBe("USD");
       dispose();
     });
   });
 
-  test("reflect a Fahrenheit / German / Euro config", () => {
+  test("reflect a German config", () => {
     setState((s) => {
       s.config = makeConfig({
         unit_system: { length: "mi", mass: "lb", temperature: "°F", volume: "gal" },
@@ -73,8 +71,6 @@ describe("config localization hooks", () => {
     flush();
     createRoot((dispose) => {
       expect(useLocale()()).toBe("de");
-      expect(useCurrency()()).toBe("EUR");
-      expect(useUnitSystem()()?.length).toBe("mi");
       dispose();
     });
   });

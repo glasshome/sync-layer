@@ -23,24 +23,6 @@ import type { WeatherForecast } from "../home-assistant/forecast";
 export type { WeatherForecast };
 
 /**
- * Weather forecast data for a single type
- */
-export interface WeatherForecastData {
-  /** Entity ID */
-  entityId: EntityId;
-  /** Forecast type */
-  type: ForecastType;
-  /** Forecast entries */
-  forecast: WeatherForecast[];
-  /** Loading state */
-  loading: boolean;
-  /** Error if any */
-  error: WatchError | null;
-  /** Last fetched timestamp */
-  lastFetched: number | null;
-}
-
-/**
  * Weather forecast data for multiple types
  */
 export interface WeatherForecastsData {

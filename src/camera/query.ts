@@ -7,7 +7,7 @@
 import { setLocalState, state } from "../core/store";
 import type { EntityId } from "../core/types";
 import { fetchStreamData } from "./fetch";
-import type { CameraStreamData, EntityStreamQueryOptions, StreamFormat } from "./types";
+import type { CameraStreamData, EntityStreamQueryOptions } from "./types";
 
 const DEFAULT_REFRESH_INTERVAL = 4 * 60 * 1000;
 
@@ -49,19 +49,5 @@ export async function getStream(
     map[entityId] = streamData;
   });
 
-  return streamData;
-}
-
-/**
- * Fetch the stream for a camera entity again, keeping the cached one until the answer lands.
- */
-export async function refreshStream(
-  entityId: EntityId,
-  format: StreamFormat = "hls",
-): Promise<CameraStreamData> {
-  const streamData = await fetchStreamData(entityId, { format });
-  setLocalState("streams", (map) => {
-    map[entityId] = streamData;
-  });
   return streamData;
 }
