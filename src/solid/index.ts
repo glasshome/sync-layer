@@ -15,21 +15,11 @@ export {
   useArea,
   useAreas,
   useCalendarEvents,
-  useCamera,
   useConnection,
-  useCurrency,
   useEntities,
   useEntity,
-  useEntityHistory,
-  useEntityStatistics,
   useForecast,
   useHassConfig,
-  useService,
-  useStore,
-  useToggle,
-  useTurnOff,
-  useTurnOn,
-  useUnitSystem,
 } from "./hooks";
 export { useHome } from "../home/use-home";
 export type { HomeFacts } from "../home/use-home";

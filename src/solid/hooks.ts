@@ -25,7 +25,7 @@ import type {
   HassEntity,
   WatchError,
 } from "../core/types";
-import type { StatisticsQueryOptions, StatisticValue } from "../history/statistics";
+import type { StatisticValue } from "../history/statistics";
 import { entityIdOf } from "./entity-target";
 import { byDomain } from "./indices";
 import { useHistory } from "./history-hook";
@@ -41,7 +41,6 @@ import type { GlassHomeState } from "../core/store";
 import { areaEntityIds, areaViewEquals, buildAreaView, getAreaViews } from "../entities/area-views";
 import { entityViewEquals, getEntityView } from "../entities/views";
 import { refreshStream } from "../camera/query";
-import { callService, toggle, turnOff, turnOn } from "../commands/service";
 import { registerEntity } from "../connection/subscription-manager";
 import { dataSource } from "../core/data-source";
 import { deepEqual } from "../core/equal";
@@ -195,37 +194,6 @@ export function useCurrency(): Accessor<string> {
 }
 
 // ============================================
-// SERVICE HOOKS
-// ============================================
-
-/**
- * Get all service call functions.
- */
-export function useService(): {
-  callService: typeof callService;
-  turnOn: typeof turnOn;
-  turnOff: typeof turnOff;
-  toggle: typeof toggle;
-} {
-  return { callService, turnOn, turnOff, toggle };
-}
-
-/** Get turnOn command function */
-export function useTurnOn(): typeof turnOn {
-  return turnOn;
-}
-
-/** Get turnOff command function */
-export function useTurnOff(): typeof turnOff {
-  return turnOff;
-}
-
-/** Get toggle command function */
-export function useToggle(): typeof toggle {
-  return toggle;
-}
-
-// ============================================
 // AREA HOOKS
 // ============================================
 
@@ -303,18 +271,6 @@ export function useArea(areaId: Accessor<string> | string): Accessor<AreaView | 
 
 /** The change list of one entity, tracked while mounted; the same call as `useHistory`. */
 export const useEntityHistory = useHistory;
-
-/** Long-term statistics of one id: `useHistory` with `every` for the period. */
-export function useEntityStatistics(
-  statisticId: Accessor<string> | string,
-  options: Accessor<StatisticsQueryOptions> | StatisticsQueryOptions,
-): StatisticsResource {
-  const asked = () => (typeof options === "function" ? options() : options);
-  return useHistory(typeof statisticId === "function" ? statisticId : () => statisticId, () => {
-    const { period, ...window } = asked();
-    return { ...window, every: period };
-  });
-}
 
 /**
  * Get reactive camera stream data.

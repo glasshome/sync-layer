@@ -164,8 +164,48 @@ test("the root carries no dead name (03.4)", async () => {
     "refreshForecasts",
   ])
     expect(root).not.toHaveProperty(name);
-  for (const name of ["state", "getEntityView", "hassMediaUrl", "fetchForecast", "getForecasts"])
+  for (const name of ["getEntityView", "hassMediaUrl", "fetchForecast"])
     expect(root).toHaveProperty(name);
+});
+
+test("the raw store and SDK 1 hooks leave the widget entries (03.11)", async () => {
+  const [root, solid, host, guest] = await Promise.all([
+    import("./index"),
+    import("./solid/index"),
+    import("./host"),
+    import("./guest"),
+  ]);
+  for (const name of ["state", "trackEntityHistory", "untrackEntityHistory", "getForecasts"])
+    expect(root).not.toHaveProperty(name);
+  for (const name of [
+    "useStore",
+    "useCamera",
+    "useCurrency",
+    "useUnitSystem",
+    "useToggle",
+    "useTurnOn",
+    "useTurnOff",
+    "useService",
+    "useEntityHistory",
+    "useEntityStatistics",
+  ])
+    expect(solid).not.toHaveProperty(name);
+  for (const name of [
+    "useArea",
+    "useAreas",
+    "useConnection",
+    "useEntities",
+    "useEntity",
+    "useHistory",
+    "useForecast",
+    "useHassConfig",
+    "useHome",
+    "useCalendarEvents",
+  ])
+    expect(solid).toHaveProperty(name);
+  for (const name of ["state", "useStore", "trackEntityHistory", "untrackEntityHistory"])
+    expect(host).toHaveProperty(name);
+  expect(guest).toHaveProperty("state");
 });
 
 test("./solid carries no dead name (03.4)", async () => {

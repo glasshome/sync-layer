@@ -25,11 +25,11 @@ Each entry is listed with its audience.
 
 ### `@glasshome/sync-layer`
 
-Audience: widget-reachable. Entity, area and device types (`EntityView`, `AreaView`, `DeviceView`, `WatchError`), the read-only `state` store, `getEntityView`, `hassMediaUrl`, history reads (`trackEntityHistory`, `untrackEntityHistory`, `historyStateToTimeline`), `fetchForecast` and `getForecasts`. It has no write path and no service calls.
+Audience: widget-reachable. Entity, area and device types (`EntityView`, `AreaView`, `DeviceView`, `WatchError`), `getEntityView`, `hassMediaUrl`, `historyStateToTimeline` and `fetchForecast`. It has no write path and no service calls.
 
 ### `@glasshome/sync-layer/solid`
 
-Audience: widget-reachable. SolidJS hooks: `useEntity`, `useEntities`, `useArea`, `useAreas`, `useConnection`, `useHistory`, `useEntityHistory`, `useEntityStatistics`, `useForecast`, `useCalendarEvents`, `useCamera`, `useService`, `useToggle`, `useTurnOn`, `useTurnOff`, `useHassConfig`, `useUnitSystem`, `useCurrency` and `useStore`. `useEntities` takes ids or a query, `{ kind, area }`, and a `switch` query lists the helper switches too.
+Audience: widget-reachable. SolidJS hooks: `useEntity`, `useEntities`, `useArea`, `useAreas`, `useConnection`, `useHistory`, `useForecast`, `useCalendarEvents`, `useHassConfig` and `useHome`. `useEntities` takes ids or a query, `{ kind, area }`, and a `switch` query lists the helper switches too.
 
 ```typescript
 import { useEntity, useConnection } from "@glasshome/sync-layer/solid";
