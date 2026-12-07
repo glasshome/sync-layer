@@ -245,8 +245,10 @@ export function useArea(areaId: Accessor<string> | string): Accessor<AreaView | 
     { equals: areaViewEquals },
   );
 
-  // Register resolved entity IDs from the area
-  createEffect(() => view()?.entityIds ?? [], registerAll);
+  const ids = createMemo(() => view()?.entityIds ?? [], {
+    equals: (a, b) => a.length === b.length && a.every((id, i) => id === b[i]),
+  });
+  createEffect(ids, registerAll);
 
   return view;
 }
