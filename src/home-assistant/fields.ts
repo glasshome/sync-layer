@@ -1,12 +1,12 @@
-import type { EntityRegistryEntry } from "@glasshome/ha-types";
 import type { Kind } from "@glasshome/widget-contract";
 import type { AreaId, HassEntity, RawEntityView } from "../core/types";
 import { extractDomain } from "../core/types";
+import type { WidgetEntityRow } from "./widget-registry";
 import type { SunReading } from "../home/daylight";
 
 function resolveIcon(
   entity: HassEntity,
-  registry: EntityRegistryEntry | undefined,
+  registry: WidgetEntityRow | undefined,
 ): { icon: string | null; source: "registry" | "attribute" } | null {
   if (registry?.icon) return { icon: registry.icon, source: "registry" };
   if (entity.attributes?.icon) return { icon: entity.attributes.icon, source: "attribute" };
@@ -25,7 +25,7 @@ const NO_REGISTRY = {
   aliases: [],
 } as const;
 
-function registryFields(registry: EntityRegistryEntry | undefined) {
+function registryFields(registry: WidgetEntityRow | undefined) {
   if (!registry) return { ...NO_REGISTRY, labels: [], aliases: [] };
   return {
     deviceId: registry.device_id ?? null,
@@ -51,7 +51,7 @@ function contextOf(entity: HassEntity): RawEntityView["context"] {
 /** The view as Home Assistant's state and registry rows give it; `areaId` comes resolved, a device's area included. */
 export function rawEntityViewOf(
   entity: HassEntity,
-  registry: EntityRegistryEntry | undefined,
+  registry: WidgetEntityRow | undefined,
   areaId: AreaId | null,
 ): RawEntityView {
   // A partial entity from a reconnect race may arrive without attributes or context.

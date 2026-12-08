@@ -1,15 +1,15 @@
-import type { EntityRegistryEntry } from "@glasshome/ha-types";
 import { deep } from "solid-js";
 import { deepEqual } from "../core/equal";
 import { state } from "../core/store";
 import type { AreaId, EntityId, EntityView, HassEntity, RawEntityView } from "../core/types";
+import type { WidgetEntityRow } from "../home-assistant/widget-registry";
 import { rawEntityViewOf } from "../home-assistant/fields";
 import { homeAssistantAdapter } from "../home-assistant";
 import { toEntityView, type ViewFacts } from "../home-assistant/view";
 
 const rawViews = new WeakMap<EntityView, () => RawEntityView>();
 
-function areaIdOf(registry: EntityRegistryEntry | undefined): AreaId | null {
+function areaIdOf(registry: WidgetEntityRow | undefined): AreaId | null {
   const own = registry?.area_id ?? null;
   if (own !== null || !registry?.device_id) return own;
   return state.devices[registry.device_id]?.area_id ?? null;
@@ -32,7 +32,7 @@ function viewOf(raw: RawEntityView, later: () => RawEntityView = () => raw): Ent
 
 export function buildEntityView(
   entity: HassEntity,
-  registry: EntityRegistryEntry | undefined,
+  registry: WidgetEntityRow | undefined,
 ): EntityView {
   return viewOf(rawEntityViewOf(entity, registry, areaIdOf(registry)));
 }
@@ -58,7 +58,7 @@ export function getEntityView(entityId: EntityId): EntityView | undefined {
   return viewOf(read(), read);
 }
 
-function rawOf(entity: HassEntity, registry: EntityRegistryEntry | undefined): RawEntityView {
+function rawOf(entity: HassEntity, registry: WidgetEntityRow | undefined): RawEntityView {
   const raw = rawEntityViewOf(deep(entity), registry && deep(registry), areaIdOf(registry));
   // Nested values stay store proxies: a reader cannot mutate the store through them, and one
   // that tracks them itself still sees in-place changes.

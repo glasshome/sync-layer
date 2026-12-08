@@ -57,6 +57,7 @@ const SURFACE = {
     "BridgeInvalidAuthError",
     "RegistryMirror",
     "WIDGET_HASS_CONFIG_KEYS",
+    "WIDGET_REGISTRY_KEYS",
     "applyBridgeConnState",
     "attachBridgeToStore",
     "byDomain",

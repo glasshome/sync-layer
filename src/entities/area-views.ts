@@ -24,6 +24,7 @@ import type {
   EntityId,
   EntityView,
 } from "../core/types";
+import type { WidgetAreaRow, WidgetDeviceRow } from "../home-assistant/widget-registry";
 import { hassMediaUrl } from "../home-assistant/media-url";
 import { getEntityViews } from "./views";
 
@@ -87,7 +88,7 @@ const membershipFor = createShared(
   { equals: sameMembers },
 );
 
-function buildDeviceView(device: DeviceRegistryEntry): DeviceView {
+function buildDeviceView(device: WidgetDeviceRow): DeviceView {
   return {
     id: device.id,
     name: device.name_by_user ?? device.name ?? "",
@@ -122,7 +123,7 @@ export function areaViewEquals(a: AreaView | undefined, b: AreaView | undefined)
  *  recompute path. The getter stays reactive — read inside a tracking scope it
  *  tracks those entities' state and updates like any other store read. */
 function assembleAreaView(areaId: AreaId, membership: AreaMembership): AreaView {
-  const area = state.areas[areaId];
+  const area: WidgetAreaRow | undefined = state.areas[areaId];
   if (!area) {
     throw new Error(`Area ${areaId} not found`);
   }
