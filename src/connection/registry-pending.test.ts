@@ -24,7 +24,7 @@ function watch(id: string): void {
   cleanups.push(registerEntity(id));
 }
 
-const pending = (id: string) => state.registryPending[id] === true;
+const pending = (id: string) => state.registryPending[id] !== undefined;
 
 beforeEach(() => {
   resetStore();
@@ -98,4 +98,56 @@ test("an entity that leaves the home leaves the pending set", async () => {
   await settle();
   expect(state.entities[YAML]).toBeUndefined();
   expect(pending(YAML)).toBe(false);
+});
+
+const RENAMED = "sensor.ann_phone_bssid";
+
+function loadWithBssidRow(): void {
+  home.set(BSSID, { state: "aa:bb:cc:dd:ee:ff" });
+  home.entityRegistry.push(
+    entityRegistryRow(BSSID, { platform: "mobile_app", device_id: "phone" }),
+  );
+}
+
+test("a renamed sensor's old state stays pending once its row leaves, through every later list", async () => {
+  loadWithBssidRow();
+  await connect();
+  expect(pending(BSSID)).toBe(false);
+
+  const row = home.entityRegistry.find((r) => r.entity_id === BSSID);
+  if (row) row.entity_id = RENAMED;
+  home.fire("entity_registry_updated", { action: "update", entity_id: RENAMED });
+  await settle();
+  expect(state.entities[BSSID]?.state).toBe("aa:bb:cc:dd:ee:ff");
+  expect(state.entityRegistry[BSSID]).toBeUndefined();
+  expect(pending(BSSID)).toBe(true);
+
+  home.fire("entity_registry_updated", { action: "update", entity_id: "sensor.temp" });
+  await settle();
+  expect(pending(BSSID)).toBe(true);
+});
+
+test("a removed device's sensors stay pending while their states are held", async () => {
+  loadWithBssidRow();
+  await connect();
+  home.entityRegistry = home.entityRegistry.filter((r) => r.device_id !== "phone");
+  home.fire("entity_registry_updated", { action: "remove", entity_id: BSSID });
+  await settle();
+  expect(state.entities[BSSID]?.state).toBe("aa:bb:cc:dd:ee:ff");
+  expect(pending(BSSID)).toBe(true);
+});
+
+test("a sensor whose row comes back is no longer pending", async () => {
+  loadWithBssidRow();
+  await connect();
+  const rows = home.entityRegistry;
+  home.entityRegistry = rows.filter((r) => r.entity_id !== BSSID);
+  home.fire("entity_registry_updated", { action: "remove", entity_id: BSSID });
+  await settle();
+  expect(pending(BSSID)).toBe(true);
+  home.entityRegistry = rows;
+  home.fire("entity_registry_updated", { action: "create", entity_id: BSSID });
+  await settle();
+  expect(state.entityRegistry[BSSID]?.platform).toBe("mobile_app");
+  expect(pending(BSSID)).toBe(false);
 });
