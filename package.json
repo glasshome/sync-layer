@@ -69,6 +69,7 @@
     "test": "bun test --isolate --conditions=browser --conditions=development",
     "lint": "oxlint --type-aware . && oxfmt --check . && tsc --noEmit",
     "gen:demo-ids": "bun scripts/gen-demo-ids.ts",
+    "check:api": "bun scripts/api-baseline.ts check",
     "check:dead": "fallow dead-code --fail-on-issues"
   },
   "dependencies": {
@@ -81,6 +82,7 @@
     "@types/bun": "^1.4.0",
     "fallow": "3.17.0",
     "fast-check": "4.10.2",
+    "oxc-parser": "0.146.0",
     "oxfmt": "0.65.0",
     "oxlint": "1.81.0",
     "oxlint-tsgolint": "7.0.2001",
