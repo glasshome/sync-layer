@@ -237,7 +237,6 @@ export interface RawEntityView {
   platform: string;
   /** Home Assistant's translation key for this entity, which names its state texts */
   translationKey?: string | null;
-  uniqueId: string | null;
   isDisabled: boolean;
   isHidden: boolean;
   icon: string | null;

@@ -11,7 +11,6 @@ export const WIDGET_REGISTRY_KEYS = {
     "device_id",
     "platform",
     "translation_key",
-    "unique_id",
     "disabled_by",
     "hidden_by",
     "entity_category",
