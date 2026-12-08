@@ -203,7 +203,12 @@ export function decodeEntitiesMessage(raw: unknown): EntitiesMessage | null {
 // ============================================
 
 /** A list reply; a reply that is no list is dropped whole, a bad row alone. */
-function decodeRows<T>(shape: string, schema: z.ZodMiniType, raw: unknown): T[] | null {
+function decodeRows<T>(
+  shape: string,
+  schema: z.ZodMiniType,
+  raw: unknown,
+  onDrop?: (row: unknown) => void,
+): T[] | null {
   if (!Array.isArray(raw)) {
     report(shape, [{ path: [], message: "not a list" }]);
     return null;
@@ -214,8 +219,10 @@ function decodeRows<T>(shape: string, schema: z.ZodMiniType, raw: unknown): T[] 
     const parsed = schema.safeParse(row);
     // Each schema below is written against its T; this is the one place the two meet.
     if (parsed.success) out.push(parsed.data as T);
-    else
+    else {
+      onDrop?.(row);
       for (const issue of parsed.error.issues) dropped.push({ ...issue, path: [i, ...issue.path] });
+    }
   });
   if (dropped.length > 0) report(`${shape} rows`, dropped);
   return out;
@@ -226,8 +233,9 @@ function decodeList<T>(
   schema: z.ZodMiniType,
   raw: unknown,
   keyOf: (row: T) => string,
+  onDrop?: (row: unknown) => void,
 ): Record<string, T> | null {
-  const rows = decodeRows<T>(shape, schema, raw);
+  const rows = decodeRows<T>(shape, schema, raw, onDrop);
   return rows && Object.fromEntries(rows.map((row) => [keyOf(row), row]));
 }
 
@@ -331,8 +339,18 @@ const LabelRow = z.looseObject({
   modified_at: Stamp,
 });
 
-export const decodeEntityRegistry = (raw: unknown) =>
-  decodeList<EntityRegistryEntry>("entity registry", EntityRegistryRow, raw, (r) => r.entity_id);
+/** With `undecoded`, the ids of rows that did not decode are pushed to it. */
+export const decodeEntityRegistry = (raw: unknown, undecoded?: string[]) =>
+  decodeList<EntityRegistryEntry>(
+    "entity registry",
+    EntityRegistryRow,
+    raw,
+    (r) => r.entity_id,
+    (row) => {
+      const id = field(row, "entity_id");
+      if (typeof id === "string") undecoded?.push(id);
+    },
+  );
 
 export const decodeDevices = (raw: unknown) =>
   decodeList<DeviceRegistryEntry>("device registry", DeviceRow, raw, (r) => r.id);

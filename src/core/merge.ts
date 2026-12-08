@@ -49,10 +49,12 @@ export function mergeEntities(
   setState((draft) => {
     const map = draft.entities;
     removeGone(map, (id) => rows[id] === null || (listed !== undefined && !listed.has(id)));
+    removeGone(draft.registryPending, (id) => !Object.hasOwn(map, id));
     const changed: EntityId[] = [];
     for (const [id, next] of Object.entries(rows)) {
       if (!next) continue;
       const stored = map[id];
+      if (!stored && !draft.entityRegistry[id]) draft.registryPending[id] = true;
       if (stored && sameReading(stored, next)) continue;
       if (!stored || stored.state !== next.state || stored.last_changed !== next.last_changed)
         changed.push(id);
@@ -76,12 +78,23 @@ type Slice =
   | "forecasts";
 type Row<K extends Slice> = GlassHomeState[K][string];
 
-/** A whole slice as Home Assistant lists it: rows merge by value, rows it no longer lists go. */
-export function mergeSlice<K extends Slice>(slice: K, rows: Record<string, Row<K>>): void {
+/**
+ * A whole slice as Home Assistant lists it: rows merge by value, rows it no longer lists go. An
+ * entity registry list answers for every entity, so only `undecoded` ids stay pending after it.
+ */
+export function mergeSlice<K extends Slice>(
+  slice: K,
+  rows: Record<string, Row<K>>,
+  undecoded: readonly EntityId[] = [],
+): void {
   setState((draft) => {
     const map = draft[slice] as Rows;
     removeGone(map, (id) => !Object.hasOwn(rows, id));
     for (const [id, row] of Object.entries(rows)) writeFields(map, id, row);
+    if (slice !== "entityRegistry") return;
+    const held = new Set(undecoded.filter((id) => Object.hasOwn(draft.entities, id)));
+    removeGone(draft.registryPending, (id) => !held.has(id));
+    for (const id of held) draft.registryPending[id] = true;
   });
 }
 

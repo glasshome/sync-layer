@@ -80,6 +80,8 @@ export interface GlassHomeState {
   // ========== Registry Data ==========
   /** Entity registry entries (keyed by entity_id) */
   entityRegistry: Record<EntityId, import("@glasshome/ha-types").EntityRegistryEntry>;
+  /** Entities with no registry row that no registry list has answered for yet: first seen after the last list, or listed in a row that did not decode. */
+  registryPending: Record<EntityId, true>;
   /** Device registry entries (keyed by device ID) */
   devices: Record<DeviceId, DeviceRegistryEntry>;
   /** Area registry entries (keyed by area ID) */
@@ -131,6 +133,7 @@ const emptyState = (): GlassHomeState => ({
 
   // Registry
   entityRegistry: {},
+  registryPending: {},
   devices: {},
   areas: {},
   floors: {},
@@ -184,6 +187,7 @@ export const setState: StoreSetter<GlassHomeState> = storeTuple[1];
 type HaSlice =
   | "entities"
   | "entityRegistry"
+  | "registryPending"
   | "devices"
   | "areas"
   | "floors"

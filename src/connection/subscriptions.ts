@@ -167,11 +167,15 @@ function listRefresh<T>(
   });
 }
 
+function registryList(raw: unknown) {
+  const undecoded: string[] = [];
+  const rows = decodeEntityRegistry(raw, undecoded);
+  return rows && { rows, undecoded };
+}
+
 const REFRESH: Record<string, () => void> = {
-  entity_registry_updated: listRefresh(
-    "config/entity_registry/list",
-    decodeEntityRegistry,
-    (rows) => mergeSlice("entityRegistry", rows),
+  entity_registry_updated: listRefresh("config/entity_registry/list", registryList, (list) =>
+    mergeSlice("entityRegistry", list.rows, list.undecoded),
   ),
   device_registry_updated: listRefresh("config/device_registry/list", decodeDevices, (rows) =>
     mergeSlice("devices", rows),

@@ -59,14 +59,15 @@ export async function loadInitialData(conn: Pick<HaLink, "sendMessagePromise">):
     const listed = decodedConfig?.state === "RUNNING" ? home?.listed : undefined;
     // One home, one change: a reader sees entities with their registries or none of it.
     const moved = home ? mergeEntities(home.entities, listed) : [];
+    const undecoded: string[] = [];
     const slices = {
-      entityRegistry: decodeEntityRegistry(entityRegistry),
+      entityRegistry: decodeEntityRegistry(entityRegistry, undecoded),
       devices: decodeDevices(devices),
       areas: decodeAreas(areas),
       floors: decodeFloors(floors),
       labels: decodeLabels(labels),
     };
-    if (slices.entityRegistry) mergeSlice("entityRegistry", slices.entityRegistry);
+    if (slices.entityRegistry) mergeSlice("entityRegistry", slices.entityRegistry, undecoded);
     if (slices.devices) mergeSlice("devices", slices.devices);
     if (slices.areas) mergeSlice("areas", slices.areas);
     if (slices.floors) mergeSlice("floors", slices.floors);
