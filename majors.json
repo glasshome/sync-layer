@@ -23,11 +23,6 @@
       "what": "Header stops reading `state`, one of two reasons `state` stays exported to widgets; removal not done here"
     },
     {
-      "id": "L-W-090",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "hassMediaUrl maps absolute http(s) URLs to /ha-proxy/media?url= instead of passing them through"
-    },
-    {
       "id": "L-W-215",
       "targets": ["sync-layer@1.0.0", "widget-sdk@2.0.0"],
       "what": "MAX_HISTORY_POINTS and bucketing rule define exported cap"
