@@ -3,7 +3,7 @@ import { createEffect, createRoot, flush, snapshot } from "solid-js";
 import { setPrivilegedConn } from "../core/privileged-conn";
 import { resetStore, setLocalState, state } from "../core/store";
 import type { HassEntity } from "../core/types";
-import { useEntityHistory } from "../solid/hooks";
+import { useHistory } from "../solid/history-hook";
 import {
   appendHistoryPoint,
   appendMovedHistory,
@@ -162,14 +162,14 @@ describe("history carries attributes only for the domains that draw them", () =>
   });
 });
 
-describe("useEntityHistory hands out plain history", () => {
+describe("useHistory hands out plain history", () => {
   test("the arrays are no store proxies and each live point reaches the reader", async () => {
     answering(() => everySecond(3));
     await trackEntityHistory(SENSOR, { startTime: START });
     const seen: (string | null | undefined)[] = [];
     let plain = false;
     const dispose = createRoot((dispose) => {
-      const history = useEntityHistory(() => SENSOR, { startTime: START });
+      const history = useHistory(() => SENSOR, { startTime: START });
       createEffect(
         () => history()?.timeline,
         (timeline) => {
@@ -194,7 +194,7 @@ describe("useEntityHistory hands out plain history", () => {
     await trackEntityHistory(SENSOR, { startTime: START });
     const seen: number[] = [];
     const dispose = createRoot((dispose) => {
-      const history = useEntityHistory(() => SENSOR, { startTime: START });
+      const history = useHistory(() => SENSOR, { startTime: START });
       createEffect(
         () => history()?.timeline,
         (timeline) => void seen.push(timeline?.length ?? -1),

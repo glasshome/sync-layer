@@ -92,6 +92,8 @@ export const HA_WORDS: readonly string[] = Object.freeze([
   "camera_proxy",
   "camera_proxy_stream",
   "access_token",
+  "frontend_stream_type",
+  "web_rtc",
   "model_name",
   "motion_detection",
   "temperature_unit",

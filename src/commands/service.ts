@@ -7,7 +7,6 @@
  */
 
 import type { Domain, ServiceCall, ServiceName, WsCommandType } from "@glasshome/ha-types";
-import type { EntityId } from "../core/types";
 import { dataSource } from "../core/data-source";
 import type { ServiceTarget } from "./types";
 import { privilegedConn } from "../core/privileged-conn";
@@ -35,67 +34,6 @@ export function messageOf(error: unknown): string {
     if (typeof message === "string" && message) return message;
   }
   return String(error);
-}
-
-// ============================================
-// COMMON SERVICE SHORTCUTS
-// ============================================
-
-/**
- * Turn on entity or entities
- */
-export async function turnOn(
-  entityId: EntityId | EntityId[],
-  serviceData: Record<string, unknown> = {},
-): Promise<void> {
-  const firstEntityId = Array.isArray(entityId) ? entityId[0] : entityId;
-  if (!firstEntityId) {
-    throw new Error("Entity ID is required");
-  }
-  const domain = firstEntityId.split(".")[0];
-  if (!domain) {
-    throw new Error(`Invalid entity ID: ${firstEntityId}`);
-  }
-
-  await callService(domain as Domain, "turn_on", serviceData, { entity_id: entityId });
-}
-
-/**
- * Turn off entity or entities
- */
-export async function turnOff(
-  entityId: EntityId | EntityId[],
-  serviceData: Record<string, unknown> = {},
-): Promise<void> {
-  const firstEntityId = Array.isArray(entityId) ? entityId[0] : entityId;
-  if (!firstEntityId) {
-    throw new Error("Entity ID is required");
-  }
-  const domain = firstEntityId.split(".")[0];
-  if (!domain) {
-    throw new Error(`Invalid entity ID: ${firstEntityId}`);
-  }
-
-  await callService(domain as Domain, "turn_off", serviceData, { entity_id: entityId });
-}
-
-/**
- * Toggle entity or entities
- */
-export async function toggle(
-  entityId: EntityId | EntityId[],
-  serviceData: Record<string, unknown> = {},
-): Promise<void> {
-  const firstEntityId = Array.isArray(entityId) ? entityId[0] : entityId;
-  if (!firstEntityId) {
-    throw new Error("Entity ID is required");
-  }
-  const domain = firstEntityId.split(".")[0];
-  if (!domain) {
-    throw new Error(`Invalid entity ID: ${firstEntityId}`);
-  }
-
-  await callService(domain as Domain, "toggle", serviceData, { entity_id: entityId });
 }
 
 export async function sendCommand<T = unknown>(command: {

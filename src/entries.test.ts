@@ -27,79 +27,6 @@ test("widget entries reach no demo, worker or wire module", () => {
     ).toEqual([]);
 });
 
-test("Home Assistant calls live on ./guest and ./host, never the root (R-65)", async () => {
-  const [root, guest, host] = await Promise.all([
-    import("./index"),
-    import("./guest"),
-    import("./host"),
-  ]);
-  for (const name of [
-    "callService",
-    "getStream",
-    "getWebRtcClientConfig",
-    "sendWebRtcCandidate",
-    "startWebRtcSession",
-  ]) {
-    expect(root).not.toHaveProperty(name);
-    expect(guest).toHaveProperty(name);
-    expect(host).toHaveProperty(name);
-  }
-});
-
-test("the host installs a data source; the guest carries the seams", async () => {
-  const [guest, host] = await Promise.all([import("./guest"), import("./host")]);
-  for (const name of ["installDataSource", "homeAssistantSource"])
-    expect(host).toHaveProperty(name);
-  for (const name of [
-    "installDataSource",
-    "setState",
-    "setPrivilegedConn",
-    "historyStateToTimeline",
-  ])
-    expect(guest).toHaveProperty(name);
-});
-
-test("the host entry carries host lifecycle and the store", async () => {
-  const host = await import("./host");
-  for (const name of [
-    "attachBridgeToStore",
-    "detachBridgeFromStore",
-    "applyBridgeConnState",
-    "reloadAfterBridgeReconnect",
-    "createHaBridge",
-    "disconnect",
-    "BridgeInvalidAuthError",
-    "state",
-    "registerEntity",
-    "useStore",
-    "trackEntityHistory",
-    "untrackEntityHistory",
-    "WIDGET_HASS_CONFIG_KEYS",
-  ])
-    expect(host).toHaveProperty(name);
-});
-
-test("the root carries no host lifecycle", async () => {
-  const root = await import("./index");
-  for (const name of [
-    "claimHostApi",
-    "runHaBridgeWorker",
-    "BridgeInvalidAuthError",
-    "registerEntity",
-    "attachBridgeToStore",
-    "detachBridgeFromStore",
-    "applyBridgeConnState",
-    "reloadAfterBridgeReconnect",
-    "createHaBridge",
-    "disconnect",
-    "useStore",
-    "loadDemoHouse",
-    "resetDemo",
-    "unloadDemoData",
-  ])
-    expect(root).not.toHaveProperty(name);
-});
-
 test("demo lives on ./demo only", async () => {
   const demo = await import("./demo/index");
   for (const name of [
@@ -110,84 +37,87 @@ test("demo lives on ./demo only", async () => {
     "DEMO_ENTITY_IDS",
   ])
     expect(demo).toHaveProperty(name);
-  expect(await import("./index")).not.toHaveProperty("isDemoMode");
 });
 
-test("the root carries no dead name (03.4)", async () => {
-  const root = await import("./index");
-  for (const name of [
-    "VERSION",
-    "area",
-    "areas",
-    "entity",
-    "entities",
-    "entitiesByAreaAndDomain",
-    "entitiesWhere",
-    "searchEntities",
-    "batchEntityUpdates",
-    "batchServiceCalls",
-    "sendCommand",
-    "toggle",
-    "turnOff",
-    "turnOn",
-    "updateEntity",
-    "getConnectionState",
-    "isConnected",
-    "fetchStream",
-    "fetchStreamData",
-    "refreshStream",
-    "fetchEnergyPreferences",
-    "buildAreaView",
-    "buildDeviceView",
-    "getAreaView",
-    "getAreaViews",
-    "buildEntityView",
-    "entityViewEquals",
-    "getAllEntityViews",
-    "getEntityViews",
-    "DOMAINS_USE_LAST_UPDATED",
-    "entityIdHistoryNeedsAttributes",
-    "LINE_ATTRIBUTES_TO_KEEP",
-    "NEED_ATTRIBUTE_DOMAINS",
-    "fetchEntityHistory",
-    "fetchHistory",
-    "appendHistoryPoint",
-    "bulkAppendHistoryPoints",
-    "MAX_HISTORY_POINTS",
-    "isHistoryTracked",
-    "fetchStatisticsDuringPeriod",
-    "normalizeStatisticTime",
-    "fetchForecastData",
-    "fetchForecasts",
-    "getForecast",
-    "refreshForecast",
-    "refreshForecasts",
-  ])
-    expect(root).not.toHaveProperty(name);
-  for (const name of ["state", "getEntityView", "hassMediaUrl", "fetchForecast", "getForecasts"])
-    expect(root).toHaveProperty(name);
-});
-
-test("./solid carries no dead name (03.4)", async () => {
-  const solid = await import("./solid/index");
-  for (const name of [
-    "useEntityState",
-    "useLocale",
-    "allEntityIds",
-    "byArea",
-    "byDevice",
-    "byFloor",
-    "byLabel",
+const SURFACE = {
+  root: ["fetchForecast", "getEntityView", "hassMediaUrl", "historyStateToTimeline"],
+  solid: [
+    "useArea",
+    "useAreas",
+    "useCalendarEvents",
+    "useConnection",
+    "useEntities",
+    "useEntity",
+    "useForecast",
+    "useHassConfig",
+    "useHistory",
+    "useHome",
+  ],
+  host: [
+    "BridgeInvalidAuthError",
+    "RegistryMirror",
+    "WIDGET_HASS_CONFIG_KEYS",
+    "applyBridgeConnState",
+    "attachBridgeToStore",
     "byDomain",
-    "byKind",
-    "useTemperatureUnit",
-  ])
-    expect(solid).not.toHaveProperty(name);
-});
+    "callService",
+    "createHaBridge",
+    "detachBridgeFromStore",
+    "disconnect",
+    "enforceCommand",
+    "enforceServiceCall",
+    "fetchForecast",
+    "getRawEntityView",
+    "getStream",
+    "getWebRtcClientConfig",
+    "grantsCommand",
+    "homeAssistantAdapter",
+    "homeAssistantSource",
+    "installDataSource",
+    "rawEntityData",
+    "rawEntityView",
+    "registerEntity",
+    "reloadAfterBridgeReconnect",
+    "sendWebRtcCandidate",
+    "startWebRtcSession",
+    "state",
+    "stateAttribute",
+    "trackEntityHistory",
+    "untrackEntityHistory",
+    "useStore",
+    "withCommandFacts",
+  ],
+  guest: [
+    "byDomain",
+    "callService",
+    "getRawEntityView",
+    "getStream",
+    "getWebRtcClientConfig",
+    "historyStateToTimeline",
+    "installDataSource",
+    "rawEntityData",
+    "rawEntityView",
+    "sendWebRtcCandidate",
+    "setPrivilegedConn",
+    "setState",
+    "startWebRtcSession",
+    "state",
+    "stateAttribute",
+  ],
+};
 
-test("./host and ./guest carry byDomain, the settings picker's index", async () => {
-  expect(await import("./host")).toHaveProperty("byDomain");
-  expect(await import("./guest")).toHaveProperty("byDomain");
+test("each entry carries exactly its names (03.11, R-65)", async () => {
+  const entries = {
+    root: await import("./index"),
+    solid: await import("./solid/index"),
+    host: await import("./host"),
+    guest: await import("./guest"),
+  };
+  for (const [entry, names] of Object.entries(SURFACE))
+    expect([entry, Object.keys(entries[entry as keyof typeof entries]).sort()]).toEqual([
+      entry,
+      names,
+    ]);
 });
 
 test("solid-js is a required peer", async () => {

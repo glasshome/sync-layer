@@ -3,16 +3,6 @@
   "package": "sync-layer",
   "open": [
     {
-      "id": "D-11",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "Raw store: state, useStore, byDomain, hassUrl"
-    },
-    {
-      "id": "D-19",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "useEntityHistory self-tracking; getForecasts"
-    },
-    {
       "id": "D-35",
       "targets": ["sync-layer@1.0.0", "widget-sdk@2.0.0"],
       "what": "Hook semantics"
@@ -23,16 +13,6 @@
       "what": "sync-layer dead names"
     },
     {
-      "id": "L-C-039",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "raw store `state` and `useStore` on the widget surface; `byDomain`"
-    },
-    {
-      "id": "L-C-040",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "`getForecasts`, `trackEntityHistory`, `untrackEntityHistory`; `useForecast` with optional types"
-    },
-    {
       "id": "L-W-051",
       "targets": ["sync-layer@1.0.0"],
       "what": "whole-home read removal ships behind registry removeIn"
@@ -41,11 +21,6 @@
       "id": "L-W-059",
       "targets": ["sync-layer@1.0.0"],
       "what": "Header stops reading `state`, one of two reasons `state` stays exported to widgets; removal not done here"
-    },
-    {
-      "id": "L-W-090",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "hassMediaUrl maps absolute http(s) URLs to /ha-proxy/media?url= instead of passing them through"
     },
     {
       "id": "L-W-215",

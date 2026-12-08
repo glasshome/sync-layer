@@ -11,10 +11,8 @@
  * @packageDocumentation
  */
 
-import type { HassUnitSystem } from "@glasshome/ha-types";
 import type { Accessor } from "solid-js";
 import { createEffect, createMemo, mapArray, untrack } from "solid-js";
-import type { CameraStreamData } from "../camera/types";
 import type { Kind } from "@glasshome/widget-contract";
 import type {
   AreaView,
@@ -25,10 +23,9 @@ import type {
   HassEntity,
   WatchError,
 } from "../core/types";
-import type { StatisticsQueryOptions, StatisticValue } from "../history/statistics";
+import type { StatisticValue } from "../history/statistics";
 import { entityIdOf } from "./entity-target";
 import { byDomain } from "./indices";
-import { useHistory } from "./history-hook";
 import type { ForecastType, WeatherForecastsData } from "../weather/types";
 import type { GlassHomeState } from "../core/store";
 // Relative, not the package's own entry. Importing values from
@@ -40,8 +37,6 @@ import type { GlassHomeState } from "../core/store";
 // finding 45, inside the package this time. Reach your own modules by path.
 import { areaEntityIds, areaViewEquals, buildAreaView, getAreaViews } from "../entities/area-views";
 import { entityViewEquals, getEntityView } from "../entities/views";
-import { refreshStream } from "../camera/query";
-import { callService, toggle, turnOff, turnOn } from "../commands/service";
 import { registerEntity } from "../connection/subscription-manager";
 import { dataSource } from "../core/data-source";
 import { deepEqual } from "../core/equal";
@@ -159,10 +154,13 @@ export function useEntityState(
 export function useConnection(): {
   status: Accessor<ConnectionState>;
   isConnected: Accessor<boolean>;
+  /** True once the home's first full load has finished, and through a dropped link after it. */
+  isLoaded: Accessor<boolean>;
 } {
   const status: Accessor<ConnectionState> = createMemo(() => state.connectionState);
   const isConnected: Accessor<boolean> = createMemo(() => state.connectionState === "connected");
-  return { status, isConnected };
+  const isLoaded: Accessor<boolean> = createMemo(() => state.entitiesLoaded);
+  return { status, isConnected, isLoaded };
 }
 
 // ============================================
@@ -176,50 +174,9 @@ export function useHassConfig(): Accessor<WidgetHassConfig | null> {
   });
 }
 
-/** Reactive HA unit system (length/mass/temperature/volume), or null until loaded. */
-export function useUnitSystem(): Accessor<HassUnitSystem | null> {
-  return createMemo(() => state.config?.unit_system ?? null);
-}
-
 /** Reactive UI locale (BCP 47 tag) from HA config. Defaults to "en". */
 export function useLocale(): Accessor<string> {
   return createMemo(() => state.config?.language || "en");
-}
-
-/** Reactive currency (ISO 4217) from HA config. Defaults to "USD". */
-export function useCurrency(): Accessor<string> {
-  return createMemo(() => state.config?.currency || "USD");
-}
-
-// ============================================
-// SERVICE HOOKS
-// ============================================
-
-/**
- * Get all service call functions.
- */
-export function useService(): {
-  callService: typeof callService;
-  turnOn: typeof turnOn;
-  turnOff: typeof turnOff;
-  toggle: typeof toggle;
-} {
-  return { callService, turnOn, turnOff, toggle };
-}
-
-/** Get turnOn command function */
-export function useTurnOn(): typeof turnOn {
-  return turnOn;
-}
-
-/** Get turnOff command function */
-export function useTurnOff(): typeof turnOff {
-  return turnOff;
-}
-
-/** Get toggle command function */
-export function useToggle(): typeof toggle {
-  return toggle;
 }
 
 // ============================================
@@ -288,8 +245,10 @@ export function useArea(areaId: Accessor<string> | string): Accessor<AreaView | 
     { equals: areaViewEquals },
   );
 
-  // Register resolved entity IDs from the area
-  createEffect(() => view()?.entityIds ?? [], registerAll);
+  const ids = createMemo(() => view()?.entityIds ?? [], {
+    equals: (a, b) => a.length === b.length && a.every((id, i) => id === b[i]),
+  });
+  createEffect(ids, registerAll);
 
   return view;
 }
@@ -297,38 +256,6 @@ export function useArea(areaId: Accessor<string> | string): Accessor<AreaView | 
 // ============================================
 // EXTENDED DATA HOOKS
 // ============================================
-
-/** The change list of one entity, tracked while mounted; the same call as `useHistory`. */
-export const useEntityHistory = useHistory;
-
-/** Long-term statistics of one id: `useHistory` with `every` for the period. */
-export function useEntityStatistics(
-  statisticId: Accessor<string> | string,
-  options: Accessor<StatisticsQueryOptions> | StatisticsQueryOptions,
-): StatisticsResource {
-  const asked = () => (typeof options === "function" ? options() : options);
-  return useHistory(typeof statisticId === "function" ? statisticId : () => statisticId, () => {
-    const { period, ...window } = asked();
-    return { ...window, every: period };
-  });
-}
-
-/**
- * Get reactive camera stream data.
- */
-export function useCamera(entityId: Accessor<string> | string): {
-  stream: Accessor<CameraStreamData | null>;
-  refresh: () => void;
-} {
-  const getId = typeof entityId === "function" ? entityId : () => entityId;
-  return {
-    stream: createMemo(() => state.streams[getId()] ?? null),
-    refresh: () => {
-      const id = getId();
-      if (id) void refreshStream(id);
-    },
-  };
-}
 
 /**
  * Live calendar events for one calendar entity.

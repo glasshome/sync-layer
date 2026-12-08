@@ -415,6 +415,7 @@ export async function loadDemoHouse(opts: DemoHouseOptions): Promise<void> {
   mergeSlice("devices", registry.devices);
   setLocalState("hassUrl", DEMO_HASS_URL);
   setLocalState("connectionState", "connected");
+  setLocalState("entitiesLoaded", true);
 
   session = {
     generated,
@@ -446,6 +447,7 @@ export function unloadDemoData(): void {
   mergeSlice("devices", {});
   setLocalState("hassUrl", null);
   setLocalState("connectionState", "disconnected");
+  setLocalState("entitiesLoaded", false);
 }
 
 export async function resetDemo(): Promise<void> {

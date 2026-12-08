@@ -30,6 +30,7 @@ import { appendMovedHistory } from "../history/points";
 export function disconnect(): void {
   setPrivilegedConn(null);
   setLocalState("connectionState", "disconnected");
+  setLocalState("entitiesLoaded", false);
 }
 
 // ============================================
@@ -72,6 +73,7 @@ export async function loadInitialData(conn: Pick<HaLink, "sendMessagePromise">):
     if (slices.labels) mergeSlice("labels", slices.labels);
     if (decodedConfig) mergeConfig(decodedConfig);
     appendMovedHistory(moved);
+    setLocalState("entitiesLoaded", true);
   } catch (error) {
     console.error("Error loading initial data:", error);
     throw error;

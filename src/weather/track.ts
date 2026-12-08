@@ -10,7 +10,7 @@ import type { ForecastType, WeatherForecast } from "./types";
  * Ref-counted live forecasts, the weather analog of `calendar/track`. Each
  * tracked (entity, type) holds one `weather/subscribe_forecast`; Home Assistant
  * pushes the current forecast, then every new one. Data lands in
- * `state.forecasts`, the same place `getForecasts` writes.
+ * `state.forecasts`.
  */
 
 /** Debounce for untrack, so dashboard switches don't churn subscriptions. */
