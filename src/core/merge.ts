@@ -54,7 +54,7 @@ export function mergeEntities(
     for (const [id, next] of Object.entries(rows)) {
       if (!next) continue;
       const stored = map[id];
-      if (!stored && !draft.entityRegistry[id]) draft.registryPending[id] = true;
+      if (!stored && !draft.entityRegistry[id]) draft.registryPending[id] = "unlisted";
       if (stored && sameReading(stored, next)) continue;
       if (!stored || stored.state !== next.state || stored.last_changed !== next.last_changed)
         changed.push(id);
@@ -89,13 +89,24 @@ export function mergeSlice<K extends Slice>(
 ): void {
   setState((draft) => {
     const map = draft[slice] as Rows;
+    const left = Object.keys(map).filter((id) => !Object.hasOwn(rows, id));
     removeGone(map, (id) => !Object.hasOwn(rows, id));
     for (const [id, row] of Object.entries(rows)) writeFields(map, id, row);
-    if (slice !== "entityRegistry") return;
-    const held = new Set(undecoded.filter((id) => Object.hasOwn(draft.entities, id)));
-    removeGone(draft.registryPending, (id) => !held.has(id));
-    for (const id of held) draft.registryPending[id] = true;
+    if (slice === "entityRegistry") settlePending(draft, rows, left, undecoded);
   });
+}
+
+function settlePending(
+  draft: GlassHomeState,
+  rows: Rows,
+  left: readonly EntityId[],
+  undecoded: readonly EntityId[],
+): void {
+  const pending = draft.registryPending;
+  removeGone(pending, (id) => pending[id] !== "removed" || Object.hasOwn(rows, id));
+  const held = (id: EntityId) => Object.hasOwn(draft.entities, id);
+  for (const id of left) if (held(id)) pending[id] = "removed";
+  for (const id of undecoded) if (held(id)) pending[id] = "undecoded";
 }
 
 /** One row by value; `null` removes it. */

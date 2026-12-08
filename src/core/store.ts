@@ -51,6 +51,9 @@ export interface HaLink {
   ): Promise<() => void | Promise<void>>;
 }
 
+/** Why an entity's registry row is unknown: "unlisted" until the next list, "undecoded" while its row fails, "removed" while its state outlives its row. */
+export type RegistryPending = "unlisted" | "undecoded" | "removed";
+
 export interface GlassHomeState {
   // ========== Connection ==========
   // The live HA link is deliberately NOT here. `state` is exported from this
@@ -80,8 +83,8 @@ export interface GlassHomeState {
   // ========== Registry Data ==========
   /** Entity registry entries (keyed by entity_id) */
   entityRegistry: Record<EntityId, import("@glasshome/ha-types").EntityRegistryEntry>;
-  /** Entities with no registry row that no registry list has answered for yet: first seen after the last list, or listed in a row that did not decode. */
-  registryPending: Record<EntityId, true>;
+  /** Entities with no registry row whose kind no registry list settles: first seen after the last list, listed in a row that did not decode, or held after their row left. */
+  registryPending: Record<EntityId, RegistryPending>;
   /** Device registry entries (keyed by device ID) */
   devices: Record<DeviceId, DeviceRegistryEntry>;
   /** Area registry entries (keyed by area ID) */
