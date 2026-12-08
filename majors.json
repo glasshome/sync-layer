@@ -3,16 +3,6 @@
   "package": "sync-layer",
   "open": [
     {
-      "id": "D-11",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "Raw store: state, useStore, byDomain, hassUrl"
-    },
-    {
-      "id": "D-19",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "useEntityHistory self-tracking; getForecasts"
-    },
-    {
       "id": "D-35",
       "targets": ["sync-layer@1.0.0", "widget-sdk@2.0.0"],
       "what": "Hook semantics"
@@ -21,16 +11,6 @@
       "id": "D-58",
       "targets": ["sync-layer@1.0.0"],
       "what": "sync-layer dead names"
-    },
-    {
-      "id": "L-C-039",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "raw store `state` and `useStore` on the widget surface; `byDomain`"
-    },
-    {
-      "id": "L-C-040",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "`getForecasts`, `trackEntityHistory`, `untrackEntityHistory`; `useForecast` with optional types"
     },
     {
       "id": "L-W-051",
