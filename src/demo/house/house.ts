@@ -338,6 +338,7 @@ export const HOUSE: House = {
     b.motion("Pantry Motion", { id: "binary_sensor.motion_kitchen", initial: true }),
     b.button("Restart Home Assistant", { category: "config", deviceClass: "restart" }),
     b.button("Update Firmware", { category: "config", deviceClass: "update" }),
+    b.button("Test Doorbell Chime", { manufacturer: "Ring", model: "Chime Pro" }),
     b.scene("Good Morning", [
       { domain: "cover", service: "open_cover", entityIds: ["cover.bedroom_curtains"] },
       { domain: "light", service: "turn_on", entityIds: ["light.kitchen_counter"] },
