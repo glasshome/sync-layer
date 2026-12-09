@@ -103,7 +103,8 @@ function settlePending(
   undecoded: readonly EntityId[],
 ): void {
   const pending = draft.registryPending;
-  removeGone(pending, (id) => pending[id] !== "removed" || Object.hasOwn(rows, id));
+  removeGone(pending, (id) => pending[id] === "unlisted" || Object.hasOwn(rows, id));
+  for (const id of Object.keys(pending)) pending[id] = "removed";
   const held = (id: EntityId) => Object.hasOwn(draft.entities, id);
   for (const id of left) if (held(id)) pending[id] = "removed";
   for (const id of undecoded) if (held(id)) pending[id] = "undecoded";
