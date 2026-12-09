@@ -19,7 +19,7 @@ Each entry is listed with its audience.
 | `@glasshome/sync-layer` | widget-reachable | promised |
 | `@glasshome/sync-layer/solid` | widget-reachable | promised |
 | `@glasshome/sync-layer/host` | host | none |
-| `@glasshome/sync-layer/guest` | guest | none |
+| `@glasshome/sync-layer/guest` | guest | none, except the type `RawEntityView` |
 | `@glasshome/sync-layer/worker` | host | none |
 | `@glasshome/sync-layer/demo` | host | none |
 
@@ -48,7 +48,7 @@ This entry makes no semver promise. Dash, the realm and the SDK pin sync-layer t
 
 Audience: guest. The seams the widget realm wires into the sandboxed guest: `installDataSource`, `setState`, `setPrivilegedConn`, `callService`, the camera calls, `getEntityView`, `hassMediaUrl` and `historyStateToTimeline`.
 
-This entry makes no semver promise. Dash, the realm and the SDK pin sync-layer to an exact version.
+The functions make no semver promise; Dash, the realm and the SDK pin sync-layer to an exact version. The type `RawEntityView` is promised: `useHass().raw()` in widget-sdk returns it, so widget-sdk's api baseline freezes it and a change to it is a major.
 
 ### `@glasshome/sync-layer/worker`
 
