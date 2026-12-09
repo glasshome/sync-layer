@@ -151,3 +151,20 @@ test("a sensor whose row comes back is no longer pending", async () => {
   expect(state.entityRegistry[BSSID]?.platform).toBe("mobile_app");
   expect(pending(BSSID)).toBe(false);
 });
+
+test("a sensor whose row turns undecodable and then leaves the list stays pending", async () => {
+  loadWithBssidRow();
+  await connect();
+  const row = home.entityRegistry.find((r) => r.entity_id === BSSID);
+  if (row) row.area_id = 7;
+  home.fire("entity_registry_updated", { action: "update", entity_id: BSSID });
+  await settle();
+  expect(pending(BSSID)).toBe(true);
+
+  home.entityRegistry = home.entityRegistry.filter((r) => r.entity_id !== BSSID);
+  home.fire("entity_registry_updated", { action: "remove", entity_id: BSSID });
+  await settle();
+  expect(state.entities[BSSID]?.state).toBe("aa:bb:cc:dd:ee:ff");
+  expect(state.entityRegistry[BSSID]).toBeUndefined();
+  expect(pending(BSSID)).toBe(true);
+});
