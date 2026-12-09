@@ -3,41 +3,6 @@
   "package": "sync-layer",
   "open": [
     {
-      "id": "D-35",
-      "targets": ["sync-layer@1.0.0", "widget-sdk@2.0.0"],
-      "what": "Hook semantics"
-    },
-    {
-      "id": "D-58",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "sync-layer dead names"
-    },
-    {
-      "id": "L-W-051",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "whole-home read removal ships behind registry removeIn"
-    },
-    {
-      "id": "L-W-059",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "Header stops reading `state`, one of two reasons `state` stays exported to widgets; removal not done here"
-    },
-    {
-      "id": "L-W-215",
-      "targets": ["sync-layer@1.0.0", "widget-sdk@2.0.0"],
-      "what": "MAX_HISTORY_POINTS and bucketing rule define exported cap"
-    },
-    {
-      "id": "L-W-216",
-      "targets": ["sync-layer@1.0.0", "widget-sdk@2.0.0"],
-      "what": "Live points re-bucket so history keeps the asked window instead of newest 5,760 points"
-    },
-    {
-      "id": "L-W-218",
-      "targets": ["sync-layer@1.0.0"],
-      "what": "sync-layer history makes a new capped markRaw array per append; useEntityHistory reads timeline by identity"
-    },
-    {
       "id": "M-sync-layer-side-effects",
       "targets": ["sync-layer@2.0.0"],
       "what": "sync-layer package.json keeps sideEffects: true until bun honours sideEffects: false"
