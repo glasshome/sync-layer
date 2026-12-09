@@ -52,7 +52,7 @@ export interface HaLink {
 }
 
 /** Why an entity's registry row is unknown: "unlisted" until the next list, "undecoded" while its row fails, "removed" while its state outlives its row. */
-export type RegistryPending = "unlisted" | "undecoded" | "removed";
+type RegistryPending = "unlisted" | "undecoded" | "removed";
 
 export interface GlassHomeState {
   // ========== Connection ==========
