@@ -25,7 +25,7 @@ Each entry is listed with its audience.
 
 ### `@glasshome/sync-layer`
 
-Audience: widget-reachable. Entity, area and device types (`EntityView`, `AreaView`, `DeviceView`, `WatchError`), `getEntityView`, `hassMediaUrl`, `historyStateToTimeline` and `fetchForecast`. It has no write path and no service calls.
+Audience: widget-reachable. Types only: entities, areas and devices (`EntityView`, `AreaView`, `DeviceView`, `WatchError`), calendar events and forecasts. It runs no code.
 
 ### `@glasshome/sync-layer/solid`
 
@@ -46,7 +46,7 @@ This entry makes no semver promise. Dash, the realm and the SDK pin sync-layer t
 
 ### `@glasshome/sync-layer/guest`
 
-Audience: guest. The seams the widget realm wires into the sandboxed guest: `installDataSource`, `setState`, `setPrivilegedConn`, `callService`, the camera calls and `historyStateToTimeline`.
+Audience: guest. The seams the widget realm wires into the sandboxed guest: `installDataSource`, `setState`, `setPrivilegedConn`, `callService`, the camera calls, `getEntityView`, `hassMediaUrl` and `historyStateToTimeline`.
 
 This entry makes no semver promise. Dash, the realm and the SDK pin sync-layer to an exact version.
 
