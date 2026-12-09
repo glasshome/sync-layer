@@ -40,7 +40,7 @@ test("demo lives on ./demo only", async () => {
 });
 
 const SURFACE = {
-  root: ["fetchForecast", "getEntityView", "hassMediaUrl", "historyStateToTimeline"],
+  root: [],
   solid: [
     "useArea",
     "useAreas",
@@ -91,9 +91,11 @@ const SURFACE = {
   guest: [
     "byDomain",
     "callService",
+    "getEntityView",
     "getRawEntityView",
     "getStream",
     "getWebRtcClientConfig",
+    "hassMediaUrl",
     "historyStateToTimeline",
     "installDataSource",
     "rawEntityData",
