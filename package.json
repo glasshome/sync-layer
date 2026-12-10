@@ -73,7 +73,7 @@
     "check:dead": "fallow dead-code --fail-on-issues"
   },
   "dependencies": {
-    "@glasshome/widget-contract": "1.0.0-rc.1",
+    "@glasshome/widget-contract": "1.0.0",
     "home-assistant-js-websocket": "^9.6.0",
     "zod": "^4.4.3"
   },
