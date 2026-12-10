@@ -1,6 +1,6 @@
 {
   "name": "@glasshome/sync-layer",
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0",
   "description": "Type-safe, reactive state synchronization layer for Home Assistant",
   "keywords": [
     "home-assistant",
