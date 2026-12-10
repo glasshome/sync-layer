@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.0](https://github.com/glasshome/sync-layer/compare/v1.0.0-rc.1...v1.0.0) (2026-12-10)
+
+
+### Bug Fixes
+
+* **deps:** pin the SDK 2 stables ([6d8d337](https://github.com/glasshome/sync-layer/commit/6d8d337872636b05b363d6a04844648f2831e593))
+* **deps:** pin the SDK 2 stables ([7da4e35](https://github.com/glasshome/sync-layer/commit/7da4e35f309d9de3a7574652fbbfd8bae3ecf409))
+
 ## [1.0.0-rc.1](https://github.com/glasshome/sync-layer/compare/v0.13.1...v1.0.0-rc.1) (2026-12-10)
 
 
