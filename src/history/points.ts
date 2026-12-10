@@ -1,4 +1,4 @@
-import { $RAW, produce, unwrap } from "solid-js/store";
+import { markRaw } from "solid-js";
 import { setLocalState, state } from "../core/store";
 import type { EntityId, HassEntity } from "../core/types";
 import { entityIdHistoryNeedsAttributes } from "./constants";
@@ -51,12 +51,6 @@ export function boundedHistory(
   return kept.slice(-MAX_HISTORY_POINTS);
 }
 
-// Marks an array that holds no store proxy, which spares the store's walk of every point when it is set.
-function plain<T extends object>(value: T): T {
-  Object.defineProperty(value, $RAW, { value, configurable: true });
-  return value;
-}
-
 /**
  * Append a state change to an entity's history.
  * Called by the entity subscription handler when a tracked entity changes.
@@ -77,36 +71,31 @@ export function appendHistoryPoint(
  */
 export function bulkAppendHistoryPoints(points: HistoryPoint[]): void {
   const added = new Map<EntityId, EntityHistoryState[]>();
-  const held = unwrap(state.history);
   for (const { entityId, stateValue, attributes, lastUpdated, lastChanged } of points) {
-    if (!held[entityId]) continue;
     const point = { s: stateValue, a: attributes, lu: lastUpdated, lc: lastChanged };
     const list = added.get(entityId);
     if (list) list.push(point);
     else added.set(entityId, [point]);
   }
   if (added.size === 0) return;
-  // New arrays, never a push or splice: those walk every point of a history at the cap through the store.
-  const landed = <T>(list: T[], more: T[]) => plain([...list, ...more].slice(-MAX_HISTORY_POINTS));
-  setLocalState(
-    "history",
-    produce((map) => {
-      for (const [entityId, more] of added) {
-        const history = map[entityId];
-        const plain = held[entityId];
-        if (!history || !plain) continue;
-        history.entityHistory = landed(plain.entityHistory, more);
-        history.timeline = landed(plain.timeline, more.map(historyStateToTimeline));
-      }
-    }),
-  );
+  // New raw arrays: a push, splice or snapshot walks every point of a history at the cap.
+  const landed = <T>(list: T[], more: T[]) =>
+    markRaw([...list, ...more].slice(-MAX_HISTORY_POINTS));
+  setLocalState("history", (map) => {
+    for (const [entityId, more] of added) {
+      const history = map[entityId];
+      if (!history) continue;
+      history.entityHistory = landed(history.entityHistory, more);
+      history.timeline = landed(history.timeline, more.map(historyStateToTimeline));
+    }
+  });
 }
 
 /** A point per tracked entity whose state or last_changed moved, stamped with Home Assistant's own times. */
 export function appendMovedHistory(moved: HassEntity[]): void {
   const points: HistoryPoint[] = [];
   for (const entity of moved) {
-    if (!unwrap(state.history)[entity.entity_id]) continue;
+    if (!state.history[entity.entity_id]) continue;
     const lastUpdated = Date.parse(entity.last_updated) / 1000;
     const lastChanged = Date.parse(entity.last_changed) / 1000;
     if (Number.isNaN(lastUpdated)) continue;

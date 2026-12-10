@@ -4,70 +4,11 @@
  * Type-safe, reactive state synchronization layer for Home Assistant
  * Uses SolidJS createStore for reactive state management.
  *
- * THIS ENTRY IS AN ACCESS-CONTROL SURFACE, not an ordinary barrel. The host
- * import map serves it to every untrusted widget bundle, so anything exported
- * here is callable by widget code. Before adding an export, ask who outside
- * this package needs it: in-package callers use relative imports and need
- * nothing here, host-only lifecycle belongs on claimHostApi(), and widget
- * hooks belong on the ./solid subpath. Types are always safe; they carry no
- * authority. scripts/check-widget-reachable-surface.ts guards this, but it is
- * a DENYLIST of known-dangerous names and is blind to any handle invented
- * after it was written — it cannot be relied on to catch a new mistake.
+ * Types only. Host lifecycle lives on ./host, hooks on ./solid, the realm's reads on ./guest.
  *
  * @packageDocumentation
  */
 
-// ============================================
-// CONNECTION MANAGEMENT
-// ============================================
-
-export type { ConnectionOptions } from "./connection/manager";
-export { getConnectionState, isConnected } from "./connection/manager";
-export { registerEntity } from "./connection/subscription-manager";
-export type { SyncLayerConnection } from "./connection/types";
-
-// ============================================
-// QUERY API
-// ============================================
-
-export { area, areas } from "./query/area-builder";
-export { entities, entity } from "./query/builder";
-export { entitiesByAreaAndDomain, entitiesWhere, searchEntities } from "./query/helpers";
-export type {
-  AreaQueryBuilder,
-  EntitiesQueryBuilder,
-  EntityQueryBuilder,
-  UnsubscribeFunc,
-} from "./query/types";
-
-// ============================================
-// COMMANDS
-// ============================================
-
-export {
-  batchEntityUpdates,
-  batchServiceCalls,
-  callService,
-  sendCommand,
-  toggle,
-  turnOff,
-  turnOn,
-  updateEntity,
-} from "./commands/service";
-
-export type {
-  CommandOptions,
-  CommandResult,
-  EntityUpdateFields,
-  ServiceCallContext,
-  ServiceTarget,
-} from "./commands/types";
-
-// ============================================
-// TYPES
-// ============================================
-
-export type { GlassHomeState } from "./core/store";
 export type {
   AreaId,
   AreaView,
@@ -76,161 +17,13 @@ export type {
   DeviceView,
   EntityDomain,
   EntityId,
+  EntityList,
+  EntityRef,
   EntityView,
-  HassEntity,
+  KindEntityView,
+  OtherEntityView,
+  WatchError,
 } from "./core/types";
-export { extractDomain } from "./core/types";
 
-// ============================================
-// STORE ACCESS
-// ============================================
-
-// `state` only. The host serves this entry to every widget bundle through its
-// import map, so each export here is reachable by untrusted widget code:
-// `setState` would be an arbitrary write to the store the whole dashboard
-// renders from, and `resetStore` would wipe it. Neither has ever had a consumer
-// outside this package (swept 2026-08-09) — they were public by habit. The live
-// connection left this object entirely; see ./core/privileged-conn.
-//
-// `state` stays exported because dash reads it directly (widget-slot,
-// dashboard-header). That still exposes whole-home entity reads to widgets,
-// which is narrower than control but not nothing; closing it needs a read-only
-// projection and is tracked on finding 46.
-export { state } from "./core/store";
-
-// ============================================
-// RE-EXPORT COMMON HA-TYPES
-// ============================================
-
-export type {
-  CallServiceRequest,
-  CoreEventType,
-  Domain,
-  EntityCategory,
-  EntityRegistryEntry,
-  EventStateChangedData,
-  HAEvent,
-  HassConfig,
-  HassUnitSystem,
-  RegistryEntryDisabler,
-  RegistryEntryHider,
-  ServiceCall,
-  ServiceName,
-  WsCommandType,
-  WsResult,
-} from "@glasshome/ha-types";
-
-// ============================================
-// UTILITIES
-// ============================================
-
-export { fetchStream, fetchStreamData } from "./camera/fetch";
-export { getStream, refreshStream } from "./camera/query";
-export { fetchEnergyPreferences } from "./energy/prefs";
-export { hassMediaUrl } from "./media/url";
-export type { EnergyDeviceConsumption, EnergyPreferences, EnergySource } from "./energy/prefs";
-export type {
-  CameraStream,
-  CameraStreamData,
-  CameraStreams,
-  EntityStreamQueryOptions,
-  StreamFormat,
-  StreamQueryOptions,
-  StreamResult,
-} from "./camera/types";
-export { getWebRtcClientConfig, sendWebRtcCandidate, startWebRtcSession } from "./camera/webrtc";
-export { buildAreaView, buildDeviceView, getAreaView, getAreaViews } from "./entities/area-views";
-export {
-  buildEntityView,
-  entityViewEquals,
-  getAllEntityViews,
-  getEntityView,
-  getEntityViews,
-} from "./entities/views";
-export {
-  DOMAINS_USE_LAST_UPDATED,
-  entityIdHistoryNeedsAttributes,
-  LINE_ATTRIBUTES_TO_KEEP,
-  NEED_ATTRIBUTE_DOMAINS,
-} from "./history/constants";
-export { fetchEntityHistory, fetchHistory } from "./history/fetch";
-export {
-  appendHistoryPoint,
-  bulkAppendHistoryPoints,
-  historyStateToTimeline,
-  MAX_HISTORY_POINTS,
-} from "./history/points";
-export type { HistoryPoint } from "./history/points";
-export { isHistoryTracked, trackEntityHistory, untrackEntityHistory } from "./history/query";
-export { fetchStatisticsDuringPeriod, normalizeStatisticTime } from "./history/statistics";
-export type {
-  StatisticsPeriod,
-  StatisticsQueryOptions,
-  StatisticValue,
-} from "./history/statistics";
-export type {
-  EntityHistoryData,
-  EntityHistoryQueryOptions,
-  EntityHistoryResult,
-  EntityHistoryState,
-  HistoryData,
-  HistoryQueryOptions,
-  HistoryResult,
-  HistoryStates,
-  TimelineState,
-} from "./history/types";
-export { fetchForecast, fetchForecastData, fetchForecasts } from "./weather/fetch";
 export type { CalendarEvent, CalendarEventsData, CalendarWindowOptions } from "./calendar/types";
-export { getForecast, getForecasts, refreshForecast, refreshForecasts } from "./weather/query";
-export type {
-  EntityForecastQueryOptions,
-  ForecastQueryOptions,
-  ForecastResult,
-  ForecastsResult,
-  ForecastType,
-  WeatherForecast,
-  WeatherForecastData,
-  WeatherForecasts,
-  WeatherForecastsData,
-} from "./weather/types";
-
-// ============================================
-// DEMO MODE
-// ============================================
-
-export {
-  applyDemoServiceCall,
-  createDemoFixtures,
-  isDemoMode,
-  startDemoEnergyTicker,
-  stopDemoEnergyTicker,
-} from "./demo/demo-provider";
-export type { DemoClockOption, DemoHouseOptions } from "./demo/demo-provider";
-
-// ============================================
-// VERSION
-// ============================================
-
-export const VERSION = "0.2.1";
-
-// ============================================
-// HA BRIDGE (worker-backed connection)
-// ============================================
-
-// The bridge lifecycle (attach/detach/connState/reload/createHaBridge) installs
-// and replaces the host's connection, so it is host-only and ships via
-// claimHostApi(). Types and the error class stay: they carry no authority.
-export {
-  BridgeInvalidAuthError,
-  type BridgeConnectOptions,
-  type BridgeEvents,
-  type HaBridge,
-} from "./worker/bridge-client";
-
-// ============================================
-// HOST-ONLY SURFACE (one-shot handoff)
-// ============================================
-
-export { claimHostApi, type HostApi } from "./host-api";
-export type { ConnState, SocketClose } from "./worker/protocol";
-export { runHaBridgeWorker, type WorkerScope } from "./worker/worker-main";
+export type { ForecastType, WeatherForecast } from "./weather/types";

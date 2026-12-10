@@ -1,106 +1,81 @@
 # @glasshome/sync-layer
 
-Type-safe, reactive state synchronization layer for Home Assistant.
-
-Provides connection management, entity querying, service calls, and reactive state via a SolidJS store — all with full TypeScript types powered by `@glasshome/ha-types`. Part of [GlassHome](https://glasshome.app), the local-first dashboard for Home Assistant.
+Reactive Home Assistant state for [GlassHome](https://glasshome.app) widgets and the dashboard that hosts them. It holds the entity store, the history, forecast and calendar reads, and the SolidJS hooks over them, typed with `@glasshome/ha-types`.
 
 ## Install
 
 ```bash
-npm install @glasshome/sync-layer @glasshome/ha-types
-# or
-bun add @glasshome/sync-layer @glasshome/ha-types
+bun add @glasshome/sync-layer @glasshome/ha-types solid-js
 ```
 
-## Quick Start
+`@glasshome/ha-types` and `solid-js` are required peers.
 
-```typescript
-import { entity, entities, callService } from "@glasshome/sync-layer";
+## Entries
 
-// The host app (GlassHome Dash) owns the Home Assistant connection: it runs the
-// worker-backed bridge through claimHostApi(). Widgets only read and call.
+Each entry is listed with its audience.
 
-// Query a single entity
-const light = entity("light.living_room").get();
+| Entry | Audience | Semver |
+|---|---|---|
+| `@glasshome/sync-layer` | widget-reachable | promised |
+| `@glasshome/sync-layer/solid` | widget-reachable | promised |
+| `@glasshome/sync-layer/host` | host | none |
+| `@glasshome/sync-layer/guest` | guest | none, except the type `RawEntityView` |
+| `@glasshome/sync-layer/worker` | host | none |
+| `@glasshome/sync-layer/demo` | host | none |
 
-// Query multiple entities by domain
-const allLights = entities().domain("light").list();
+### `@glasshome/sync-layer`
 
-// Call a service
-await callService("light", "turn_on", {
-  entity_id: "light.living_room",
-  brightness: 200,
-});
-```
-
-## Subpath Imports
+Audience: widget-reachable. Types only: entities, areas and devices (`EntityView`, `AreaView`, `DeviceView`, `WatchError`), calendar events and forecasts. It runs no code.
 
 ### `@glasshome/sync-layer/solid`
 
-SolidJS hooks for reactive UI integration. Requires `solid-js` as a peer dependency.
+Audience: widget-reachable. SolidJS hooks: `useEntity`, `useEntities`, `useArea`, `useAreas`, `useConnection`, `useHistory`, `useForecast`, `useCalendarEvents`, `useHassConfig` and `useHome`. `useEntities` takes ids or a query, `{ kind, area }`, and a `switch` query lists the helper switches too.
 
 ```typescript
-import {
-  useEntity,
-  useEntities,
-  useConnection,
-  useStore,
-  useService,
-  useToggle,
-  useArea,
-  useCamera,
-  useEntityHistory,
-  useForecast,
-} from "@glasshome/sync-layer/solid";
+import { useEntity, useConnection } from "@glasshome/sync-layer/solid";
 
-// Reactive entity access in SolidJS components
 const light = useEntity("light.living_room");
 const connection = useConnection();
-const toggle = useToggle("light.living_room");
 ```
 
-### `@glasshome/sync-layer/testing`
+### `@glasshome/sync-layer/host`
 
-Mock utilities for testing without a live Home Assistant instance.
+Audience: host. Connection lifecycle for the app that owns the Home Assistant connection: `createHaBridge`, `attachBridgeToStore`, `detachBridgeFromStore`, `applyBridgeConnState`, `reloadAfterBridgeReconnect`, `disconnect`, `registerEntity`, `installDataSource`, `homeAssistantSource`, `callService` and the camera calls.
 
-```typescript
-import {
-  MockConnection,
-  createEntity,
-  createArea,
-  createBasicFixtures,
-  simulateStateChange,
-  waitForConnection,
-  getStoreSnapshot,
-} from "@glasshome/sync-layer/testing";
+This entry makes no semver promise. Dash, the realm and the SDK pin sync-layer to an exact version.
 
-const mock = new MockConnection();
-await mock.connect();
+### `@glasshome/sync-layer/guest`
 
-simulateStateChange("light.test", { state: "on" });
-```
+Audience: guest. The seams the widget realm wires into the sandboxed guest: `installDataSource`, `setState`, `setPrivilegedConn`, `callService`, the camera calls, `getEntityView`, `hassMediaUrl` and `historyStateToTimeline`.
+
+The functions make no semver promise; Dash, the realm and the SDK pin sync-layer to an exact version. The type `RawEntityView` is promised: `useHass().raw()` in widget-sdk returns it, so widget-sdk's api baseline freezes it and a change to it is a major.
+
+### `@glasshome/sync-layer/worker`
+
+Audience: host. The worker that holds the Home Assistant socket and enforces each widget's service-call grants. The host starts it through `createHaBridge`; nothing imports it directly.
+
+This entry makes no semver promise. Dash, the realm and the SDK pin sync-layer to an exact version.
 
 ### `@glasshome/sync-layer/demo`
 
-Demo mode provider for loading fixture data without a real backend.
+Audience: host. A data source that fills the store with a fixture house: `loadDemoHouse`, `unloadDemoData`, `resetDemo`, `isDemoMode` and `DEMO_ENTITY_IDS`. The host installs it through `installDataSource`.
 
 ```typescript
-import {
-  loadDemoData,
-  unloadDemoData,
-  isDemoMode,
-  applyDemoServiceCall,
-} from "@glasshome/sync-layer/demo";
+import { loadDemoHouse } from "@glasshome/sync-layer/demo";
 
-await loadDemoData(); // Populates store with demo entities
+await loadDemoHouse({ clock: "live" });
 ```
 
-## Peer Dependencies
+This entry makes no semver promise. Dash, the realm and the SDK pin sync-layer to an exact version.
 
-| Package | Required | Notes |
-|---------|----------|-------|
-| `@glasshome/ha-types` | Yes | TypeScript types for Home Assistant entities, services, and events |
-| `solid-js` | Only for `./solid` subpath | SolidJS reactive primitives used by the hooks adapter |
+## Not promised
+
+Any 1.x release may change these on the promised entries:
+
+- History point caps (`MAX_HISTORY_POINTS`).
+- Bucketing of live history points.
+- Array identity per append: a history array may be replaced or mutated in place.
+- Whether `hassMediaUrl` passes an absolute URL through or proxies it.
 
 ## License
 

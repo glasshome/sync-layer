@@ -7,13 +7,12 @@
  * @packageDocumentation
  */
 
-import type { EntityRegistryEntry } from "@glasshome/ha-types";
+import { snapshot } from "solid-js";
 import { type Clock, systemClock, type TimerHandle } from "@glasshome/widget-contract/clock";
-import { batch } from "solid-js";
-import { unwrap } from "solid-js/store";
+import { installDataSource } from "../core/data-source";
 import { mergeEntities, mergeSlice } from "../core/merge";
 import { setLocalState, state } from "../core/store";
-import type { AreaRegistryEntry, DeviceRegistryEntry, HassEntity } from "../core/types";
+import type { HassEntity } from "../core/types";
 import { extractDomain } from "../core/types";
 import { bulkAppendHistoryPoints, type HistoryPoint } from "../history/points";
 import { generateHouse, type GeneratedHouse } from "./house/generate";
@@ -32,13 +31,6 @@ export interface DemoHouseOptions {
   clock: DemoClockOption;
   search?: string;
   time?: Clock;
-}
-
-interface DemoFixtures {
-  entities: Record<string, HassEntity>;
-  entityRegistry: Record<string, EntityRegistryEntry>;
-  areas: Record<string, AreaRegistryEntry>;
-  devices: Record<string, DeviceRegistryEntry>;
 }
 
 export type { LoggedCall };
@@ -94,6 +86,7 @@ const VISITOR_HOLDS: Partial<Record<string, HoldUntil>> = {
 let session: DemoSession | null = null;
 let ticker: { handle: TimerHandle; time: Clock } | null = null;
 let contextCounter = 0;
+let restoreSource: (() => void) | null = null;
 
 export function isDemoMode(): boolean {
   return session !== null;
@@ -319,7 +312,7 @@ function publish(s: DemoSession, force: ReadonlySet<string>): void {
   const points: HistoryPoint[] = [];
   const rows: Record<string, HassEntity> = {};
   for (const [entityId, p] of due) {
-    const e = unwrap(state.entities)[entityId];
+    const e = snapshot(state.entities[entityId]);
     const changed = e?.state !== p.state;
     rows[entityId] = {
       entity_id: entityId,
@@ -386,6 +379,10 @@ function tick(): void {
 export async function loadDemoHouse(opts: DemoHouseOptions): Promise<void> {
   const time = opts.time ?? systemClock;
   const clock = resolveClock(opts, time);
+  // Loaded here: the demo source and sim/history both read this module. In place before the house is published.
+  const { demoSource } = await import("./demo-source");
+  restoreSource?.();
+  restoreSource = installDataSource({ ...demoSource, clock: time });
   stopDemoEnergyTicker();
   const world = worldFor(clock.timeZone, clock.seed, clock.startMs);
   setWorld(world);
@@ -410,16 +407,15 @@ export async function loadDemoHouse(opts: DemoHouseOptions): Promise<void> {
 
   const { registry } = generated;
   // One home, one change: a reader sees the whole demo home or none of it.
-  batch(() => {
-    const house = toEntities(generated, projections, new Date(clock.startMs).toISOString());
-    mergeEntities(house, new Set(Object.keys(house)));
-    mergeSlice("entityRegistry", registry.entityRegistry);
-    mergeSlice("areas", registry.areas);
-    mergeSlice("floors", registry.floors);
-    mergeSlice("devices", registry.devices);
-    setLocalState("hassUrl", DEMO_HASS_URL);
-    setLocalState("connectionState", "connected");
-  });
+  const house = toEntities(generated, projections, new Date(clock.startMs).toISOString());
+  mergeEntities(house, new Set(Object.keys(house)));
+  mergeSlice("entityRegistry", registry.entityRegistry);
+  mergeSlice("areas", registry.areas);
+  mergeSlice("floors", registry.floors);
+  mergeSlice("devices", registry.devices);
+  setLocalState("hassUrl", DEMO_HASS_URL);
+  setLocalState("connectionState", "connected");
+  setLocalState("entitiesLoaded", true);
 
   session = {
     generated,
@@ -440,27 +436,23 @@ export async function loadDemoHouse(opts: DemoHouseOptions): Promise<void> {
 export function unloadDemoData(): void {
   stopDemoEnergyTicker();
   session = null;
+  restoreSource?.();
+  restoreSource = null;
   setWorld(worldFor("UTC", 1, 0));
 
-  batch(() => {
-    mergeEntities({}, new Set());
-    mergeSlice("entityRegistry", {});
-    mergeSlice("areas", {});
-    mergeSlice("floors", {});
-    mergeSlice("devices", {});
-    setLocalState("hassUrl", null);
-    setLocalState("connectionState", "disconnected");
-  });
+  mergeEntities({}, new Set());
+  mergeSlice("entityRegistry", {});
+  mergeSlice("areas", {});
+  mergeSlice("floors", {});
+  mergeSlice("devices", {});
+  setLocalState("hassUrl", null);
+  setLocalState("connectionState", "disconnected");
+  setLocalState("entitiesLoaded", false);
 }
 
 export async function resetDemo(): Promise<void> {
   clearLog(demoStorage(), HOUSE.version);
   unloadDemoData();
-  await loadDemoHouse({ clock: "live" });
-}
-
-/** @deprecated since 0.10.0, use loadDemoHouse({ clock: "live" }) */
-export async function loadDemoData(): Promise<void> {
   await loadDemoHouse({ clock: "live" });
 }
 
@@ -473,13 +465,7 @@ function startTicker(time: Clock): void {
   ticker = { handle: time.setInterval(tick, TICK_MS), time };
 }
 
-/** @deprecated since 0.10.0, the demo ticker starts with loadDemoHouse */
-export function startDemoEnergyTicker(): void {
-  if (session?.live) startTicker(session.time);
-}
-
-/** @deprecated since 0.10.0, the demo ticker stops with unloadDemoData */
-export function stopDemoEnergyTicker(): void {
+function stopDemoEnergyTicker(): void {
   if (ticker !== null) {
     ticker.time.clearInterval(ticker.handle);
     ticker = null;
@@ -495,7 +481,6 @@ function targetIds(target: { entity_id?: string | string[] }): string[] {
   return target.entity_id ? [target.entity_id] : [];
 }
 
-/** @deprecated since 0.10.0, service calls reach the demo through callService */
 export function applyDemoServiceCall(
   domain: string,
   service: string,
@@ -514,28 +499,4 @@ export function applyDemoServiceCall(
   appendCapped(s.log, entry);
   if (s.persist) appendLog(demoStorage(), HOUSE.version, entry, s.time.now());
   publish(s, new Set(entityIds));
-}
-
-// ============================================
-// FIXTURES
-// ============================================
-
-/** @deprecated since 0.10.0, use loadDemoHouse */
-export function createDemoFixtures(): DemoFixtures {
-  const nowMs = systemClock.now();
-  const iso = new Date(nowMs).toISOString();
-  const generated = generateHouse(HOUSE, iso);
-  const world = worldFor("UTC", 1, nowMs);
-  const savedWorld = getWorld();
-  const savedCounter = contextCounter;
-  setWorld(world);
-  contextCounter = 0;
-  try {
-    const entities = toEntities(generated, buildModel(generated, nowMs, world).project(), iso);
-    const { entityRegistry, areas, devices } = generated.registry;
-    return { entities, entityRegistry, areas, devices };
-  } finally {
-    setWorld(savedWorld);
-    contextCounter = savedCounter;
-  }
 }

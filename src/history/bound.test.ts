@@ -1,13 +1,20 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { createEffect, createRoot } from "solid-js";
-import { unwrap } from "solid-js/store";
+import { createEffect, createRoot, flush, snapshot } from "solid-js";
 import { setPrivilegedConn } from "../core/privileged-conn";
-import { resetStore, setState, state } from "../core/store";
+import { resetStore, setLocalState, state } from "../core/store";
 import type { HassEntity } from "../core/types";
-import { useEntityHistory } from "../solid/hooks";
-import { appendHistoryPoint, appendMovedHistory, MAX_HISTORY_POINTS } from "./points";
+import { useHistory } from "../solid/history-hook";
+import {
+  appendHistoryPoint,
+  appendMovedHistory,
+  bulkAppendHistoryPoints,
+  MAX_HISTORY_POINTS,
+} from "./points";
 import { isHistoryTracked, trackEntityHistory, untrackEntityHistory } from "./query";
 import type { EntityHistoryState } from "./types";
+import { installDataSource } from "../core/data-source";
+import { homeAssistantSource } from "../home-assistant/source";
+installDataSource(homeAssistantSource);
 
 const SENSOR = "sensor.power";
 const CLIMATE = "climate.hall";
@@ -56,7 +63,7 @@ describe("a tracked history is bounded where it enters the store", () => {
       endTime: new Date((START_S + DAY_S) * 1000),
     });
 
-    const stored = unwrap(state.history[SENSOR]);
+    const stored = snapshot(state.history[SENSOR]);
     expect(stored?.entityHistory.length).toBeLessThanOrEqual(MAX_HISTORY_POINTS);
     expect(stored?.entityHistory.length).toBeGreaterThan(MAX_HISTORY_POINTS / 2);
     expect(stored?.timeline.length).toBe(stored?.entityHistory.length ?? -1);
@@ -71,7 +78,7 @@ describe("a tracked history is bounded where it enters the store", () => {
   test("a window with no end is bounded up to its last point", async () => {
     answering(() => everySecond(20_000));
     await trackEntityHistory(SENSOR, { startTime: START });
-    const kept = unwrap(state.history[SENSOR])?.entityHistory ?? [];
+    const kept = snapshot(state.history[SENSOR])?.entityHistory ?? [];
     expect(kept.length).toBeLessThanOrEqual(MAX_HISTORY_POINTS);
     expect(kept.at(-1)?.lu).toBe(START_S + 19_999);
     expect((kept[0]?.lu ?? 0) - START_S).toBeLessThan(4);
@@ -81,32 +88,35 @@ describe("a tracked history is bounded where it enters the store", () => {
     const answer = everySecond(300);
     answering(() => answer);
     await trackEntityHistory(SENSOR, { startTime: START });
-    expect(unwrap(state.history[SENSOR])?.entityHistory).toEqual(answer);
+    expect(snapshot(state.history[SENSOR])?.entityHistory).toEqual(answer);
   });
 
   test("the last point of a bucket is kept, whatever its state", async () => {
     const answer = everySecond(DAY_S).map((p, i) => ({ ...p, s: i % 2 ? "on" : "unavailable" }));
     answering(() => answer);
     await trackEntityHistory(SENSOR, { startTime: START });
-    const kept = unwrap(state.history[SENSOR])?.entityHistory ?? [];
+    const kept = snapshot(state.history[SENSOR])?.entityHistory ?? [];
     expect(kept.every((p) => p.s === "on" || p.s === "unavailable")).toBe(true);
   });
 
   test("appendHistoryPoint keeps the cap", () => {
-    setState("history", SENSOR, {
-      entityId: SENSOR,
-      entityHistory: everySecond(MAX_HISTORY_POINTS),
-      timeline: everySecond(MAX_HISTORY_POINTS).map((p) => ({
-        timestamp: p.lu,
-        state: p.s,
-        attributes: p.a,
-        lastUpdated: p.lu,
-      })),
-      loading: false,
-      error: null,
-      lastFetched: 0,
+    setLocalState("history", (map) => {
+      map[SENSOR] = {
+        entityId: SENSOR,
+        entityHistory: everySecond(MAX_HISTORY_POINTS),
+        timeline: everySecond(MAX_HISTORY_POINTS).map((p) => ({
+          timestamp: p.lu,
+          state: p.s,
+          attributes: p.a,
+          lastUpdated: p.lu,
+        })),
+        loading: false,
+        error: null,
+        lastFetched: 0,
+      };
     });
     appendHistoryPoint(SENSOR, "x", {}, START_S + MAX_HISTORY_POINTS);
+    flush();
     expect(state.history[SENSOR]?.entityHistory.length).toBe(MAX_HISTORY_POINTS);
     expect(state.history[SENSOR]?.timeline.at(-1)?.state).toBe("x");
   });
@@ -142,38 +152,69 @@ describe("history carries attributes only for the domains that draw them", () =>
     await trackEntityHistory(CLIMATE, { startTime: START });
     const climate = entity(CLIMATE, "heat", START_S + 1);
     appendMovedHistory([entity(SENSOR, "5", START_S + 1), climate]);
-    expect(unwrap(state.history[SENSOR])?.entityHistory.at(-1)).toEqual({
+    expect(snapshot(state.history[SENSOR])?.entityHistory.at(-1)).toEqual({
       s: "5",
       a: {},
       lu: START_S + 1,
       lc: START_S + 1,
     });
-    expect(unwrap(state.history[CLIMATE])?.entityHistory.at(-1)?.a).toBe(climate.attributes);
+    expect(snapshot(state.history[CLIMATE])?.entityHistory.at(-1)?.a).toBe(climate.attributes);
   });
 });
 
-describe("useEntityHistory hands out plain history", () => {
+describe("useHistory hands out plain history", () => {
   test("the arrays are no store proxies and each live point reaches the reader", async () => {
     answering(() => everySecond(3));
     await trackEntityHistory(SENSOR, { startTime: START });
-    const seen: (string | undefined)[] = [];
+    const seen: (string | null | undefined)[] = [];
     let plain = false;
     const dispose = createRoot((dispose) => {
-      const history = useEntityHistory(SENSOR);
-      createEffect(() => {
-        const timeline = history()?.timeline;
-        plain = timeline !== undefined && unwrap(timeline) === timeline;
-        seen.push(timeline?.at(-1)?.state);
-      });
+      const history = useHistory(() => SENSOR, { startTime: START });
+      createEffect(
+        () => history()?.timeline,
+        (timeline) => {
+          plain = timeline !== undefined && snapshot(timeline) === timeline;
+          seen.push(timeline?.at(-1)?.state);
+        },
+      );
       return dispose;
     });
-    await null;
+    flush();
     appendMovedHistory([entity(SENSOR, "a", START_S + 10)]);
-    await null;
+    flush();
     appendMovedHistory([entity(SENSOR, "b", START_S + 11)]);
-    await null;
+    flush();
     dispose();
     expect(plain).toBe(true);
     expect(seen).toEqual(["2", "a", "b"]);
+  });
+
+  test("two appends in one frame both land", async () => {
+    answering(() => everySecond(3));
+    await trackEntityHistory(SENSOR, { startTime: START });
+    const seen: number[] = [];
+    const dispose = createRoot((dispose) => {
+      const history = useHistory(() => SENSOR, { startTime: START });
+      createEffect(
+        () => history()?.timeline,
+        (timeline) => void seen.push(timeline?.length ?? -1),
+      );
+      return dispose;
+    });
+    flush();
+    const batch = (from: number, count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        entityId: SENSOR,
+        stateValue: String(from + i),
+        attributes: {},
+        lastUpdated: START_S + from + i,
+      }));
+    bulkAppendHistoryPoints(batch(10, 2));
+    bulkAppendHistoryPoints(batch(20, 3));
+    flush();
+    dispose();
+    expect(state.history[SENSOR]?.timeline.length).toBe(3 + 2 + 3);
+    expect(state.history[SENSOR]?.timeline.at(-1)?.state).toBe("22");
+    expect(seen).toEqual([3, 8]);
   });
 });

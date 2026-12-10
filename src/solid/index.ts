@@ -15,28 +15,17 @@ export {
   useArea,
   useAreas,
   useCalendarEvents,
-  useCamera,
   useConnection,
-  useCurrency,
   useEntities,
   useEntity,
-  useEntityHistory,
-  useEntityState,
-  useEntityStatistics,
   useForecast,
   useHassConfig,
-  useLocale,
-  useService,
-  useStore,
-  useTemperatureUnit,
-  useToggle,
-  useTurnOff,
-  useTurnOn,
-  useUnitSystem,
 } from "./hooks";
-
-// ============================================
-// DERIVED INDICES
-// ============================================
-
-export { allEntityIds, byArea, byDevice, byDomain, byFloor, byLabel } from "./indices";
+export { useHome } from "../home/use-home";
+export type { HomeFacts } from "../home/use-home";
+export type { Daylight, DaylightPhase } from "../home/daylight";
+export type { ZonedTime } from "../home/zoned-time";
+export { useHistory } from "./history-hook";
+export type { EntityQuery, EntityTarget, StatisticsResource } from "./hooks";
+export type { HistoryEvery, HistoryView, HistoryWindow, TimelinePoint } from "./history-hook";
+export type { WidgetHassConfig } from "../core/widget-config";

@@ -11,24 +11,23 @@
  * @packageDocumentation
  */
 
-import { privilegedConn } from "../core/privileged-conn";
-import type { HassConfig, HassUnitSystem } from "@glasshome/ha-types";
-import type { Accessor, Resource } from "solid-js";
-import { createEffect, createMemo, createResource, mapArray, onCleanup } from "solid-js";
-import { unwrap } from "solid-js/store";
+import type { Accessor } from "solid-js";
+import { createEffect, createMemo, mapArray, untrack } from "solid-js";
+import type { Kind } from "@glasshome/widget-contract";
 import type {
   AreaView,
-  CameraStreamData,
   ConnectionState,
-  EntityHistoryData,
+  EntityList,
+  EntityRef,
   EntityView,
-  GlassHomeState,
   HassEntity,
-  StatisticsQueryOptions,
-  StatisticValue,
-  ForecastType,
-  WeatherForecastsData,
-} from "@glasshome/sync-layer";
+  WatchError,
+} from "../core/types";
+import type { StatisticValue } from "../history/statistics";
+import { entityIdOf } from "./entity-target";
+import { byDomain } from "./indices";
+import type { ForecastType, WeatherForecastsData } from "../weather/types";
+import type { GlassHomeState } from "../core/store";
 // Relative, not the package's own entry. Importing values from
 // "@glasshome/sync-layer" here loads a SECOND copy of this package — the store
 // included — so reads and writes hit different singletons. It only ever looked
@@ -36,70 +35,94 @@ import type {
 // has a runtime detector for exactly this (`__GH_SYNC_LAYER_STORE__`) and it
 // fires the moment one module reaches the store relatively. Same class as
 // finding 45, inside the package this time. Reach your own modules by path.
-import { areaViewEquals, buildAreaView, getAreaViews } from "../entities/area-views";
+import { areaEntityIds, areaViewEquals, buildAreaView, getAreaViews } from "../entities/area-views";
 import { entityViewEquals, getEntityView } from "../entities/views";
-import { callService, toggle, turnOff, turnOn } from "../commands/service";
 import { registerEntity } from "../connection/subscription-manager";
-import { trackCalendarEvents } from "../calendar/track";
-import { trackForecast } from "../weather/track";
+import { dataSource } from "../core/data-source";
+import { deepEqual } from "../core/equal";
+import { pickWidgetConfig, type WidgetHassConfig } from "../core/widget-config";
 import type { CalendarEventsData, CalendarWindowOptions } from "../calendar/types";
-import { isDemoMode } from "../demo/demo-provider";
-import { fetchStatisticsDuringPeriod } from "../history/statistics";
 import { state } from "../core/store";
+
+function registerAll(ids: readonly string[]): () => void {
+  const unregisters = ids.map((id) => registerEntity(id));
+  return () => {
+    for (const unregister of unregisters) unregister();
+  };
+}
+
+/** Long-term statistics: the value accessor, which throws the last error, with its fetch state. */
+export interface StatisticsResource {
+  (): StatisticValue[] | undefined;
+  readonly loading: boolean;
+  readonly error: WatchError | null;
+  readonly latest: StatisticValue[] | undefined;
+  readonly state: "pending" | "ready" | "refreshing" | "errored";
+  /** Asks again for the same window, keeping the shown buckets and `loading` unchanged until the answer lands. */
+  refresh(): void;
+}
 
 // ============================================
 // ENTITY HOOKS
 // ============================================
 
 /**
- * Get a reactive EntityView for an entity ID.
- *
- * Registers the entity for live updates via the subscription manager.
- * Only re-runs when the specific entity's data changes.
+ * A reactive view of one entity, registered for live updates while mounted.
+ * Only re-runs when that entity's view changes.
  */
-export function useEntity(entityId: Accessor<string> | string): Accessor<EntityView | undefined> {
-  const getId = typeof entityId === "function" ? entityId : () => entityId;
+export function useEntity<K extends Kind>(
+  ref: Accessor<string | EntityRef<K> | undefined>,
+): Accessor<EntityView<K> | undefined> {
+  const id = createMemo(() => entityIdOf(ref()));
 
-  createEffect(() => {
-    const id = getId();
-    if (!id) return;
-    const unregister = registerEntity(id);
-    onCleanup(unregister);
+  createEffect(id, (held) => {
+    if (held) return registerEntity(held);
   });
 
-  return createMemo(
-    () => {
-      const id = getId();
-      if (!id) return undefined;
-      return getEntityView(id);
-    },
-    undefined,
-    { equals: entityViewEquals },
-  );
+  return createMemo(() => (id() ? viewOf<K>(id()) : undefined), { equals: entityViewEquals });
+}
+
+/** Which entities a query names: a kind (aliases included), an area, both (the overlap), or neither (every entity held). */
+export type EntityQuery<K extends Kind = Kind> = { kind?: K; area?: string };
+
+export type EntityTarget<K extends Kind> = EntityList<K> | readonly string[] | EntityQuery<K>;
+
+/** A query reads only ids the store holds, so a realm never registers an entity it was not granted. */
+function queryIds(query: EntityQuery): string[] {
+  const held = query.kind ? (byDomain()[query.kind] ?? []) : Object.keys(state.entities);
+  const inArea = query.area ? new Set(areaEntityIds(query.area)) : undefined;
+  const ids = inArea ? held.filter((id) => inArea.has(id) && id in state.entities) : [...held];
+  return ids.sort();
+}
+
+function idsOf(target: EntityTarget<Kind> | undefined): string[] {
+  if (!target) return [];
+  return Array.isArray(target) ? [...target] : queryIds(target as EntityQuery);
 }
 
 /**
- * Get reactive EntityViews for multiple entity IDs.
- *
- * Registers all entity IDs for live updates via the subscription manager.
+ * Reactive views of several entities, each registered for live updates while mounted.
+ * The target is ids (kept in the order given) or a query (sorted by id).
  */
-export function useEntities(entityIds: Accessor<string[]>): Accessor<EntityView[]> {
-  createEffect(() => {
-    const ids = entityIds();
-    const unregisters = ids.map((id) => registerEntity(id));
-    onCleanup(() => {
-      for (const unreg of unregisters) unreg();
-    });
+export function useEntities<K extends Kind = Kind>(
+  target: EntityTarget<K> | Accessor<EntityTarget<K> | undefined>,
+): Accessor<readonly EntityView<K>[]> {
+  const list = createMemo(() => idsOf(typeof target === "function" ? target() : target), {
+    equals: (a, b) => a.length === b.length && a.every((id, i) => id === b[i]),
   });
+  createEffect(list, registerAll);
 
   // A view per id, so one entity changing rebuilds its view and none of the others.
-  const views = mapArray(entityIds, (id) =>
-    createMemo(() => getEntityView(id), undefined, { equals: entityViewEquals }),
+  const views = mapArray(list, (id) =>
+    createMemo(() => viewOf<K>(id), { equals: entityViewEquals }),
   );
-  return createMemo(() => views().flatMap((view) => view() ?? []), undefined, {
+  return createMemo(() => views().flatMap((view) => view() ?? []), {
     equals: (a, b) => a.length === b.length && a.every((view, i) => view === b[i]),
   });
 }
+
+/** A ref of kind K names an entity of kind K, so its view is read as one. */
+const viewOf = <K extends Kind>(id: string) => getEntityView(id) as EntityView<K> | undefined;
 
 /**
  * Get raw HassEntity state (without EntityView transformation).
@@ -111,12 +134,12 @@ export function useEntityState(
 ): Accessor<HassEntity | undefined> {
   const getId = typeof entityId === "function" ? entityId : () => entityId;
 
-  createEffect(() => {
-    const id = getId();
-    if (!id) return;
-    const unregister = registerEntity(id);
-    onCleanup(unregister);
-  });
+  createEffect(
+    () => getId(),
+    (id) => {
+      if (id) return registerEntity(id);
+    },
+  );
 
   return createMemo(() => state.entities[getId()]);
 }
@@ -131,70 +154,29 @@ export function useEntityState(
 export function useConnection(): {
   status: Accessor<ConnectionState>;
   isConnected: Accessor<boolean>;
+  /** True once the home's first full load has finished, and through a dropped link after it. */
+  isLoaded: Accessor<boolean>;
 } {
   const status: Accessor<ConnectionState> = createMemo(() => state.connectionState);
   const isConnected: Accessor<boolean> = createMemo(() => state.connectionState === "connected");
-  return { status, isConnected };
+  const isLoaded: Accessor<boolean> = createMemo(() => state.entitiesLoaded);
+  return { status, isConnected, isLoaded };
 }
 
 // ============================================
 // CONFIG / LOCALIZATION HOOKS
 // ============================================
 
-/** Reactive Home Assistant core config (null until loaded). */
-export function useHassConfig(): Accessor<HassConfig | null> {
-  return createMemo(() => state.config);
-}
-
-/** Reactive HA unit system (length/mass/temperature/volume), or null until loaded. */
-export function useUnitSystem(): Accessor<HassUnitSystem | null> {
-  return createMemo(() => state.config?.unit_system ?? null);
-}
-
-/** Reactive temperature unit from HA config, including the degree sign. Defaults to "°C". */
-export function useTemperatureUnit(): Accessor<string> {
-  return createMemo(() => state.config?.unit_system.temperature ?? "°C");
+/** The six config keys a widget receives, or null until loaded. */
+export function useHassConfig(): Accessor<WidgetHassConfig | null> {
+  return createMemo(() => (state.config ? pickWidgetConfig(state.config) : null), {
+    equals: deepEqual,
+  });
 }
 
 /** Reactive UI locale (BCP 47 tag) from HA config. Defaults to "en". */
 export function useLocale(): Accessor<string> {
   return createMemo(() => state.config?.language || "en");
-}
-
-/** Reactive currency (ISO 4217) from HA config. Defaults to "USD". */
-export function useCurrency(): Accessor<string> {
-  return createMemo(() => state.config?.currency || "USD");
-}
-
-// ============================================
-// SERVICE HOOKS
-// ============================================
-
-/**
- * Get all service call functions.
- */
-export function useService(): {
-  callService: typeof callService;
-  turnOn: typeof turnOn;
-  turnOff: typeof turnOff;
-  toggle: typeof toggle;
-} {
-  return { callService, turnOn, turnOff, toggle };
-}
-
-/** Get turnOn command function */
-export function useTurnOn(): typeof turnOn {
-  return turnOn;
-}
-
-/** Get turnOff command function */
-export function useTurnOff(): typeof turnOff {
-  return turnOff;
-}
-
-/** Get toggle command function */
-export function useToggle(): typeof toggle {
-  return toggle;
 }
 
 // ============================================
@@ -205,12 +187,21 @@ export function useToggle(): typeof toggle {
  * Get reactive list of all area views.
  */
 export function useAreas(): Accessor<AreaView[]> {
+  const modifiedAt = new WeakMap<AreaView, string | undefined>();
   return createMemo(
     // Registry-driven: getAreaViews resolves membership without reading entity
     // state (AreaView.entities is a lazy getter), so this memo recomputes on
     // registry changes, not on every entity state tick.
-    () => getAreaViews(),
-    undefined,
+    () => {
+      const views = getAreaViews();
+      for (const view of views) {
+        modifiedAt.set(
+          view,
+          untrack(() => state.areas[view.id]?.modified_at),
+        );
+      }
+      return views;
+    },
     {
       equals: (a, b) => {
         if (a.length !== b.length) return false;
@@ -222,7 +213,7 @@ export function useAreas(): Accessor<AreaView[]> {
           // invoke the lazy getter and pull entity state back into this memo.
           if (
             aItem.id !== bItem.id ||
-            aItem.modifiedAt !== bItem.modifiedAt ||
+            modifiedAt.get(aItem) !== modifiedAt.get(bItem) ||
             aItem.entityIds.length !== bItem.entityIds.length
           )
             return false;
@@ -251,19 +242,13 @@ export function useArea(areaId: Accessor<string> | string): Accessor<AreaView | 
         return undefined;
       }
     },
-    undefined,
     { equals: areaViewEquals },
   );
 
-  // Register resolved entity IDs from the area
-  createEffect(() => {
-    const v = view();
-    if (!v) return;
-    const unregisters = v.entityIds.map((id) => registerEntity(id));
-    onCleanup(() => {
-      for (const unreg of unregisters) unreg();
-    });
+  const ids = createMemo(() => view()?.entityIds ?? [], {
+    equals: (a, b) => a.length === b.length && a.every((id, i) => id === b[i]),
   });
+  createEffect(ids, registerAll);
 
   return view;
 }
@@ -271,89 +256,6 @@ export function useArea(areaId: Accessor<string> | string): Accessor<AreaView | 
 // ============================================
 // EXTENDED DATA HOOKS
 // ============================================
-
-/**
- * Get reactive entity history data.
- *
- * History data is populated into the store via subscriptions;
- * this hook reads it reactively and hands out plain arrays.
- */
-export function useEntityHistory(
-  entityId: Accessor<string> | string,
-): Accessor<EntityHistoryData | undefined> {
-  const getId = typeof entityId === "function" ? entityId : () => entityId;
-  // Read through the store each field is tracked; the arrays go out plain, so a reader never walks them through it.
-  return createMemo(() => {
-    const held = state.history[getId()];
-    return (
-      held && {
-        entityId: held.entityId,
-        timeline: unwrap(held.timeline),
-        entityHistory: unwrap(held.entityHistory),
-        loading: held.loading,
-        error: held.error,
-        lastFetched: held.lastFetched,
-      }
-    );
-  });
-}
-
-/**
- * Connection stub for demo mode: the statistics fetcher's demo branch never
- * sends a message, so this only satisfies the signature.
- */
-const DEMO_STATS_CONNECTION = {
-  sendMessagePromise<T>(): Promise<T> {
-    return Promise.reject(new Error("demo mode: no connection"));
-  },
-};
-
-/**
- * Get reactive long-term statistics for a statistic id.
- *
- * Fetches via `recorder/statistics_during_period` and re-fetches whenever the
- * statistic id or options change. The returned Resource exposes `.loading`
- * and `.error` alongside the value accessor.
- */
-export function useEntityStatistics(
-  statisticId: Accessor<string> | string,
-  options: Accessor<StatisticsQueryOptions> | StatisticsQueryOptions,
-): Resource<StatisticValue[]> {
-  const getId = typeof statisticId === "function" ? statisticId : () => statisticId;
-  const getOptions = typeof options === "function" ? options : () => options;
-
-  const [data] = createResource(
-    () => ({ id: getId(), options: getOptions() }),
-    async ({ id, options: opts }) => {
-      if (!id) return [];
-      const conn = privilegedConn();
-      // Demo mode has no real connection; the statistics fetcher synthesizes
-      // data from the energy model and ignores the connection argument.
-      if (!conn && !isDemoMode()) return [];
-      const result = await fetchStatisticsDuringPeriod(conn ?? DEMO_STATS_CONNECTION, [id], opts);
-      return result[id] ?? [];
-    },
-  );
-
-  return data;
-}
-
-/**
- * Get reactive camera stream data.
- */
-export function useCamera(entityId: Accessor<string> | string): {
-  stream: Accessor<CameraStreamData | null>;
-  refresh: () => void;
-} {
-  const getId = typeof entityId === "function" ? entityId : () => entityId;
-  return {
-    stream: createMemo(() => state.streams[getId()] ?? null),
-    refresh: () => {
-      // Camera refresh is handled by the camera query module
-      // This is a placeholder for widget-level refresh triggers
-    },
-  };
-}
 
 /**
  * Live calendar events for one calendar entity.
@@ -364,34 +266,30 @@ export function useCamera(entityId: Accessor<string> | string): {
  * polling. `undefined` until the subscription is established.
  */
 export function useCalendarEvents(
-  entityId: Accessor<string> | string,
+  target: Accessor<string | EntityRef<"calendar"> | undefined>,
   options?: CalendarWindowOptions,
 ): Accessor<CalendarEventsData | undefined> {
-  const getId = typeof entityId === "function" ? entityId : () => entityId;
-  createEffect(() => {
-    const id = getId();
-    if (!id) return;
-    const untrack = trackCalendarEvents(id, options);
-    onCleanup(untrack);
+  const id = createMemo(() => entityIdOf(target()));
+  createEffect(id, (held) => {
+    if (held) return dataSource().trackCalendar(held, options);
   });
-  return createMemo(() => state.calendars[getId()]);
+  return createMemo(() => state.calendars[id()]);
 }
 
-/**
- * Get reactive weather forecast data. With `types`, the forecast stays live
- * while the caller is mounted: Home Assistant pushes each new one, no polling.
- */
+/** Weather forecasts of the named types, live while the caller is mounted: Home Assistant pushes each new one, no polling. */
 export function useForecast(
-  entityId: Accessor<string> | string,
-  types?: ForecastType[],
+  target: Accessor<string | EntityRef<"weather"> | undefined>,
+  types: readonly ForecastType[],
 ): Accessor<WeatherForecastsData | undefined> {
-  const getId = typeof entityId === "function" ? entityId : () => entityId;
-  createEffect(() => {
-    const id = getId();
-    if (!id || !types) return;
-    for (const type of types) onCleanup(trackForecast(id, type));
+  const id = createMemo(() => entityIdOf(target()));
+  createEffect(id, (held) => {
+    if (!held) return;
+    const untrackAll = types.map((type) => dataSource().trackForecast(held, type));
+    return () => {
+      for (const untrack of untrackAll) untrack();
+    };
   });
-  return createMemo(() => state.forecasts[getId()]);
+  return createMemo(() => state.forecasts[id()]);
 }
 
 // ============================================

@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { createEffect, createRoot } from "solid-js";
-import { unwrap } from "solid-js/store";
+import { createEffect, createRoot, snapshot } from "solid-js";
 import { resetCalendarTracking, trackCalendarEvents } from "../calendar/track";
 import { resetStore, state } from "../core/store";
 import { entityViewEquals, getEntityView } from "../entities/views";
@@ -13,11 +12,14 @@ import {
   SAMPLE_ENTITIES,
   sampleHome,
   settle,
-} from "../testing/ha-wire";
+} from "../home-assistant/ha-wire";
 import { mountReaders, type Readers, type Watched } from "../testing/readers";
 import { resetForecastTracking, trackForecast } from "../weather/track";
 import { attachBridgeToStore, detachBridgeFromStore, reloadAfterBridgeReconnect } from "./bridged";
 import { loadInitialData } from "./manager";
+import { installDataSource } from "../core/data-source";
+import { homeAssistantSource } from "../home-assistant/source";
+installDataSource(homeAssistantSource);
 
 const EVERYTHING: Watched = {
   entities: SAMPLE_ENTITIES,
@@ -52,7 +54,7 @@ async function reconnect(): Promise<void> {
   await settle();
 }
 
-const row = (id: string) => structuredClone(unwrap(state.entities[id]));
+const row = (id: string) => structuredClone(snapshot(state.entities[id]));
 
 beforeEach(() => {
   resetStore();
@@ -303,7 +305,7 @@ describe("entity views", () => {
     await settle();
 
     const again = getEntityView("climate.bedroom");
-    expect(unwrap(again?.attributes.hvac_modes)).not.toBe(unwrap(first?.attributes.hvac_modes));
+    expect(snapshot(again?.options.mode)).not.toBe(snapshot(first?.options.mode));
     expect(entityViewEquals(first, again)).toBe(true);
   });
 });
@@ -313,11 +315,11 @@ describe("a value changed inside a row", () => {
     const r = await connect({ entities: ["light.sofa"] });
     const attributes = home.states.get("light.sofa")?.attributes ?? {};
 
-    home.set("light.sofa", { attributes: { ...attributes, rgb_color: [0, 255, 0] } });
+    home.set("light.sofa", { attributes: { ...attributes, hs_color: [120, 100] } });
     await settle();
 
     expect(r.ran()["useEntity light.sofa"]).toBe(1);
-    expect(state.entities["light.sofa"]?.attributes.rgb_color).toEqual([0, 255, 0]);
+    expect(state.entities["light.sofa"]?.attributes.hs_color).toEqual([120, 100]);
   });
 
   test("an entity's new labels reach its useEntity reader", async () => {
@@ -351,7 +353,10 @@ describe("calendars across a reconnect", () => {
     expect(state.calendars["calendar.family"]?.events).toHaveLength(2);
     const loading: boolean[] = [];
     const dispose = createRoot((d) => {
-      createEffect(() => loading.push(state.calendars["calendar.family"]?.loading ?? false));
+      createEffect(
+        () => state.calendars["calendar.family"]?.loading ?? false,
+        (value) => void loading.push(value),
+      );
       return d;
     });
     cleanups.push(dispose);
@@ -479,7 +484,7 @@ describe("history", () => {
     home.set("climate.bedroom", { state: "off" });
     await settle();
 
-    const point = unwrap(state.history["climate.bedroom"])?.timeline[0];
-    expect(point?.attributes).toBe(unwrap(state.entities["climate.bedroom"])?.attributes);
+    const point = snapshot(state.history["climate.bedroom"])?.timeline[0];
+    expect(point?.attributes).toBe(snapshot(state.entities["climate.bedroom"])?.attributes);
   });
 });

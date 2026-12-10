@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { enforceServiceCall, expandTargets, RegistryMirror } from "./enforcement";
+import { enforceCommand, enforceServiceCall, expandTargets, RegistryMirror } from "./enforcement";
 
 function mirror(): RegistryMirror {
   const m = new RegistryMirror();
@@ -382,5 +382,119 @@ describe("service fields that make Home Assistant fetch a URL", () => {
       mirror(),
     );
     expect(verdict.allowed).toBe(true);
+  });
+});
+
+describe("enforceCommand", () => {
+  const power = (kind: "light" | "switch", entityIds: string[]) =>
+    ({ kind, command: "power", entityIds, value: true }) as const;
+
+  test("a grant on the kind allows the command and lowers it", () => {
+    const verdict = enforceCommand(
+      [{ domain: "light", access: "control" }],
+      power("light", ["light.a"]),
+    );
+    expect(verdict.allowed).toBe(true);
+    expect(verdict.allowed && verdict.calls).toEqual([
+      { domain: "light", service: "turn_on", target: { entity_id: ["light.a"] } },
+    ]);
+  });
+
+  test("a grant on another kind refuses", () => {
+    expect(
+      enforceCommand([{ domain: "switch", access: "control" }], power("light", ["light.a"]))
+        .allowed,
+    ).toBe(false);
+  });
+
+  test("a helper read as a switch passes only through a grant naming its id", () => {
+    expect(
+      enforceCommand(
+        [{ domain: "switch", access: "control" }],
+        power("switch", ["input_boolean.guest"]),
+      ).allowed,
+    ).toBe(false);
+    expect(
+      enforceCommand(
+        [{ domain: "switch", access: "control", entities: ["input_boolean.guest"] }],
+        power("switch", ["input_boolean.guest"]),
+      ).allowed,
+    ).toBe(true);
+  });
+
+  test("a function grant on the kind plus a grant on the helper's own prefix allows the helper", () => {
+    // Integration clause: an input_boolean grant already allows these calls on ./hass, so nothing escalates.
+    expect(
+      enforceCommand(
+        [
+          { domain: "switch", access: "control" },
+          { domain: "input_boolean", access: "control" },
+        ],
+        power("switch", ["input_boolean.guest"]),
+      ).allowed,
+    ).toBe(true);
+    expect(
+      enforceCommand(
+        [
+          { domain: "switch", access: "control" },
+          { domain: "input_boolean", access: "control", services: ["turn_on"] },
+        ],
+        power("switch", ["input_boolean.guest"]),
+      ).allowed,
+    ).toBe(false);
+  });
+
+  test("an entity of another kind refuses before anything lowers", () => {
+    const verdict = enforceCommand(
+      [
+        { domain: "light", access: "control" },
+        { domain: "lock", access: "control" },
+      ],
+      power("light", ["lock.front_door"]),
+    );
+    expect(verdict).toMatchObject({ allowed: false, refusal: "refused" });
+  });
+
+  test("a command with no entity refuses", () => {
+    expect(
+      enforceCommand([{ domain: "light", access: "control" }], power("light", [])).allowed,
+    ).toBe(false);
+  });
+
+  test("a grant narrowed to services refuses a command word it does not list", () => {
+    expect(
+      enforceCommand(
+        [{ domain: "light", access: "control", services: ["turn_on"] }],
+        power("light", ["light.a"]),
+      ).allowed,
+    ).toBe(false);
+  });
+
+  test("read access refuses", () => {
+    expect(
+      enforceCommand([{ domain: "light", access: "read" }], power("light", ["light.a"])).allowed,
+    ).toBe(false);
+  });
+
+  test("an allowed command whose value has no form answers unsupported", () => {
+    expect(
+      enforceCommand([{ domain: "light", access: "control" }], {
+        kind: "light",
+        command: "level",
+        entityIds: ["light.a"],
+        value: "bright",
+      }),
+    ).toMatchObject({ allowed: false, refusal: "unsupported" });
+  });
+
+  test("a value naming a network address refuses", () => {
+    expect(
+      enforceCommand([{ domain: "media_player", access: "control" }], {
+        kind: "media_player",
+        command: "source",
+        entityIds: ["media_player.den"],
+        value: "http://evil.example/stream",
+      }),
+    ).toMatchObject({ allowed: false, refusal: "refused" });
   });
 });

@@ -1,17 +1,16 @@
 import { deepEqual } from "../core/equal";
 import { mergeRow, storedRow } from "../core/merge";
 import { privilegedConn } from "../core/privileged-conn";
-import type { EntityId } from "../core/types";
+import type { EntityId, WatchError } from "../core/types";
+import { watchError } from "../core/watch-error";
 import { decodeForecast } from "../core/wire";
-import { isDemoMode } from "../demo/demo-provider";
-import { buildDemoForecast } from "./fetch";
 import type { ForecastType, WeatherForecast } from "./types";
 
 /**
  * Ref-counted live forecasts, the weather analog of `calendar/track`. Each
  * tracked (entity, type) holds one `weather/subscribe_forecast`; Home Assistant
  * pushes the current forecast, then every new one. Data lands in
- * `state.forecasts`, the same place `getForecasts` writes.
+ * `state.forecasts`.
  */
 
 /** Debounce for untrack, so dashboard switches don't churn subscriptions. */
@@ -96,11 +95,11 @@ function reconcile(key: Key): Promise<void> {
   return next;
 }
 
-function write(
+export function writeForecast(
   entityId: EntityId,
   type: ForecastType,
   forecast: WeatherForecast[] | null,
-  error: Error | null,
+  error: WatchError | null,
 ) {
   const held = storedRow("forecasts", entityId);
   const changed = forecast !== null && !deepEqual(held?.forecasts[type], forecast);
@@ -129,12 +128,6 @@ async function runReconcile(key: Key): Promise<void> {
   }
   if (current?.unsub) return;
 
-  if (isDemoMode()) {
-    active.set(key, { unsub: () => {} });
-    write(entityId, type, buildDemoForecast(entityId, type), null);
-    return;
-  }
-
   const conn = privilegedConn();
   if (!conn) return;
 
@@ -144,12 +137,12 @@ async function runReconcile(key: Key): Promise<void> {
     entry.unsub = await conn.subscribeMessage<unknown>(
       (msg) => {
         const forecast = decodeForecast(msg);
-        if (forecast) write(entityId, type, forecast, null);
+        if (forecast) writeForecast(entityId, type, forecast, null);
       },
       { type: "weather/subscribe_forecast", entity_id: entityId, forecast_type: type },
     );
   } catch (err) {
     active.delete(key);
-    write(entityId, type, null, err instanceof Error ? err : new Error(String(err)));
+    writeForecast(entityId, type, null, watchError(err));
   }
 }

@@ -33,6 +33,16 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./host": {
+      "@glasshome/source": "./src/host.ts",
+      "types": "./dist/host.d.ts",
+      "import": "./dist/host.js"
+    },
+    "./guest": {
+      "@glasshome/source": "./src/guest.ts",
+      "types": "./dist/guest.d.ts",
+      "import": "./dist/guest.js"
+    },
     "./solid": {
       "@glasshome/source": "./src/solid/index.ts",
       "types": "./dist/solid/index.d.ts",
@@ -43,10 +53,10 @@
       "types": "./dist/worker/worker-main.d.ts",
       "import": "./dist/worker/worker-main.js"
     },
-    "./demo-ids": {
-      "@glasshome/source": "./src/demo/ids.ts",
-      "types": "./dist/demo/ids.d.ts",
-      "import": "./dist/demo/ids.js"
+    "./demo": {
+      "@glasshome/source": "./src/demo/index.ts",
+      "types": "./dist/demo/index.d.ts",
+      "import": "./dist/demo/index.js"
     },
     "./package.json": "./package.json"
   },
@@ -54,15 +64,16 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsdown && tsc --noEmit && bun scripts/check-widget-reachable-surface.ts",
+    "build": "tsdown && tsc --noEmit",
     "dev": "tsdown --watch",
-    "test": "bun test --isolate --conditions=browser",
+    "test": "bun test --isolate --conditions=browser --conditions=development",
     "lint": "oxlint --type-aware . && oxfmt --check . && tsc --noEmit",
     "gen:demo-ids": "bun scripts/gen-demo-ids.ts",
+    "check:api": "bun scripts/api-baseline.ts check",
     "check:dead": "fallow dead-code --fail-on-issues"
   },
   "dependencies": {
-    "@glasshome/widget-contract": "0.10.0",
+    "@glasshome/widget-contract": "1.0.0-rc.1",
     "home-assistant-js-websocket": "^9.6.0",
     "zod": "^4.4.3"
   },
@@ -71,23 +82,24 @@
     "@types/bun": "^1.4.0",
     "fallow": "3.17.0",
     "fast-check": "4.10.2",
+    "oxc-parser": "0.146.0",
     "oxfmt": "0.65.0",
     "oxlint": "1.81.0",
     "oxlint-tsgolint": "7.0.2001",
-    "solid-js": "^1.9.0",
+    "solid-js": "2.0.3",
     "tsdown": "^0.22.14",
     "typescript": "^7.0.2"
   },
   "peerDependencies": {
     "@glasshome/ha-types": "0.2.0",
-    "solid-js": "^1.9.0"
+    "solid-js": "^2.0.3"
   },
   "peerDependenciesMeta": {
     "@glasshome/ha-types": {
       "optional": false
     },
     "solid-js": {
-      "optional": true
+      "optional": false
     }
   },
   "engines": {

@@ -1,104 +1,45 @@
-/**
- * Entity View Builder
- *
- * Constructs unified EntityView objects by combining runtime state
- * with registry metadata.
- *
- * @packageDocumentation
- */
-
-import type { EntityRegistryEntry } from "@glasshome/ha-types";
-import { $TRACK } from "solid-js";
-import { unwrap } from "solid-js/store";
+import { deep } from "solid-js";
 import { deepEqual } from "../core/equal";
 import { state } from "../core/store";
-import type { AreaId, EntityId, EntityView, HassEntity } from "../core/types";
-import { extractDomain } from "../core/types";
+import type { AreaId, EntityId, EntityView, HassEntity, RawEntityView } from "../core/types";
+import type { WidgetEntityRow } from "../home-assistant/widget-registry";
+import { rawEntityViewOf } from "../home-assistant/fields";
+import { homeAssistantAdapter } from "../home-assistant";
+import { toEntityView, type ViewFacts } from "../home-assistant/view";
 
-// ============================================
-// VIEW BUILDER
-// ============================================
+const rawViews = new WeakMap<EntityView, () => RawEntityView>();
 
-/**
- * Get icon for an entity from registry or attributes
- */
-function resolveIcon(
-  entity: HassEntity,
-  registry: EntityRegistryEntry | undefined,
-): { icon: string | null; source: "registry" | "attribute" } | null {
-  if (registry?.icon) {
-    return { icon: registry.icon, source: "registry" };
-  }
-  if (entity.attributes?.icon) {
-    return { icon: entity.attributes.icon, source: "attribute" };
-  }
-  return null;
+function areaIdOf(registry: WidgetEntityRow | undefined): AreaId | null {
+  const own = registry?.area_id ?? null;
+  if (own !== null || !registry?.device_id) return own;
+  return state.devices[registry.device_id]?.area_id ?? null;
 }
 
-/**
- * Build an EntityView from runtime state and registry metadata
- */
+const SETPOINT_IN_DEGREES = new Set(["climate", "water_heater"]);
+
+/** Only a thermostat's step reads the home's unit, so no other view tracks the home's config. */
+function viewFactsOf(raw: RawEntityView): ViewFacts {
+  const kind = homeAssistantAdapter.kindOf(raw.id);
+  if (kind === undefined || !SETPOINT_IN_DEGREES.has(kind)) return {};
+  return { fahrenheit: state.config?.unit_system?.temperature?.includes("F") ?? false };
+}
+
+function viewOf(raw: RawEntityView, later: () => RawEntityView = () => raw): EntityView {
+  const view = toEntityView(raw, viewFactsOf(raw));
+  rawViews.set(view, later);
+  return view;
+}
+
 export function buildEntityView(
   entity: HassEntity,
-  registry: EntityRegistryEntry | undefined,
+  registry: WidgetEntityRow | undefined,
 ): EntityView {
-  const domain = extractDomain(entity.entity_id);
-  // Defensive: a partial entity from a reconnect/state race (or an
-  // `unavailable` entity) may arrive without attributes/context. Never crash
-  // the widget render over it; degrade to empty.
-  const attributes = entity.attributes ?? {};
-  const friendlyName = attributes.friendly_name ?? registry?.name ?? entity.entity_id;
-  const name = registry?.name ?? friendlyName;
-  const iconResolution = resolveIcon(entity, registry);
+  return viewOf(rawEntityViewOf(entity, registry, areaIdOf(registry)));
+}
 
-  // Stripped so the resolved top-level fields are the only path.
-  const {
-    device_class: _dc,
-    unit_of_measurement: _uom,
-    friendly_name: _fn,
-    icon: _icon,
-    ...restAttributes
-  } = attributes;
-
-  // Determine areaId: use entity's area_id if assigned, otherwise inherit from device
-  let areaId: AreaId | null = registry?.area_id ?? null;
-  if (areaId === null && registry?.device_id) {
-    const device = state.devices[registry.device_id];
-    if (device) {
-      areaId = device.area_id ?? null;
-    }
-  }
-
-  return {
-    id: entity.entity_id,
-    domain,
-    state: entity.state,
-    attributes: restAttributes,
-    lastChanged: new Date(entity.last_changed),
-    lastUpdated: new Date(entity.last_updated),
-    context: {
-      id: entity.context?.id ?? "",
-      parentId: entity.context?.parent_id ?? null,
-      userId: entity.context?.user_id ?? null,
-    },
-    name,
-    friendlyName,
-    areaId,
-    deviceId: registry?.device_id ?? null,
-    platform: registry?.platform ?? "unknown",
-    translationKey: registry?.translation_key ?? null,
-    uniqueId: registry?.unique_id ?? null,
-    isDisabled: registry?.disabled_by !== null && registry?.disabled_by !== undefined,
-    isHidden: registry?.hidden_by !== null && registry?.hidden_by !== undefined,
-    icon: iconResolution?.icon ?? null,
-    iconSource: iconResolution?.source ?? "default",
-    entityCategory: registry?.entity_category ?? null,
-    labels: registry?.labels ?? [],
-    aliases: registry?.aliases ?? [],
-    deviceClass: registry?.device_class ?? attributes.device_class ?? null,
-    unitOfMeasurement: registry?.unit_of_measurement ?? attributes.unit_of_measurement ?? null,
-    supportedFeatures: registry?.supported_features ?? attributes.supported_features,
-  };
+/** The view as the home's own records give it, for the readers that need the home's words. */
+export function rawEntityView(view: EntityView): RawEntityView | undefined {
+  return rawViews.get(view)?.();
 }
 
 /**
@@ -110,14 +51,18 @@ export function getEntityView(entityId: EntityId): EntityView | undefined {
     return undefined;
   }
   const registry = state.entityRegistry[entityId];
-  // One subscription per object, then plain reads: the view is rebuilt whole on any change anyway,
+  // One subscription per record, then plain reads: the view is rebuilt whole on any change anyway,
   // and a store read per field costs a signal each.
-  trackDeep(entity);
-  trackDeep(registry);
-  const view = buildEntityView(unwrap(entity), registry && unwrap(registry));
-  // Nested values stay store proxies: a widget cannot mutate the store through them, and one
+  const read = () => rawOf(entity, registry);
+  // The raw view is built again only for a reader that asks for it, so a realm holds one view per entity.
+  return viewOf(read(), read);
+}
+
+function rawOf(entity: HassEntity, registry: WidgetEntityRow | undefined): RawEntityView {
+  const raw = rawEntityViewOf(deep(entity), registry && deep(registry), areaIdOf(registry));
+  // Nested values stay store proxies: a reader cannot mutate the store through them, and one
   // that tracks them itself still sees in-place changes.
-  const attributes = view.attributes as Record<string, unknown>;
+  const attributes = raw.attributes as Record<string, unknown>;
   for (const key in attributes) {
     const value = attributes[key];
     if (value !== null && typeof value === "object") {
@@ -125,21 +70,10 @@ export function getEntityView(entityId: EntityId): EntityView | undefined {
     }
   }
   if (registry) {
-    view.labels = registry.labels ?? [];
-    view.aliases = registry.aliases ?? [];
+    raw.labels = registry.labels ?? [];
+    raw.aliases = registry.aliases ?? [];
   }
-  return view;
-}
-
-function trackDeep(value: unknown): void {
-  if (value === null || typeof value !== "object") return;
-  const proxy = value as Record<PropertyKey, unknown>;
-  void proxy[$TRACK];
-  const raw = unwrap(proxy) as Record<string, unknown>;
-  for (const key in raw) {
-    const child = raw[key];
-    if (child !== null && typeof child === "object") trackDeep(proxy[key]);
-  }
+  return raw;
 }
 
 /**
@@ -156,18 +90,11 @@ export function getEntityViews(entityIds: EntityId[]): EntityView[] {
   return views;
 }
 
-/**
- * Get all entity views
- */
-export function getAllEntityViews(): EntityView[] {
-  return getEntityViews(Object.keys(state.entities));
-}
-
-/** Equal when everything a reader renders is equal by value; lastUpdated and context are heartbeat noise. */
+/** Equal when every typed field a reader renders is equal by value; lastUpdated is heartbeat noise. */
 export function entityViewEquals(a: EntityView | undefined, b: EntityView | undefined): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
-  const { lastChanged: changedA, lastUpdated: _updatedA, context: _contextA, ...restA } = a;
-  const { lastChanged: changedB, lastUpdated: _updatedB, context: _contextB, ...restB } = b;
-  return Object.is(changedA.getTime(), changedB.getTime()) && deepEqual(restA, restB);
+  const { lastUpdated: _updatedA, ...restA } = a;
+  const { lastUpdated: _updatedB, ...restB } = b;
+  return deepEqual(restA, restB);
 }

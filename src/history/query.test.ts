@@ -1,10 +1,13 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { produce } from "solid-js/store";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { flush } from "solid-js";
 import { resetStore, setState, state } from "../core/store";
 import { bulkAppendHistoryPoints, type HistoryPoint, MAX_HISTORY_POINTS } from "./points";
 import { isHistoryTracked, trackEntityHistory, untrackEntityHistory } from "./query";
 import { normalizeStatisticTime } from "./statistics";
 import type { EntityHistoryData } from "./types";
+import { installDataSource } from "../core/data-source";
+import { homeAssistantSource } from "../home-assistant/source";
+installDataSource(homeAssistantSource);
 
 const ENTITY_ID = "sensor.test";
 
@@ -28,11 +31,10 @@ function seedHistory(count: number): void {
     error: null,
     lastFetched: 0,
   };
-  setState(
-    produce((s) => {
-      s.history[ENTITY_ID] = data;
-    }),
-  );
+  setState((s) => {
+    s.history[ENTITY_ID] = data;
+  });
+  flush();
 }
 
 function makePoints(start: number, count: number): HistoryPoint[] {
@@ -52,6 +54,7 @@ describe("bulkAppendHistoryPoints history cap", () => {
   test("trims to exactly MAX_HISTORY_POINTS keeping the last points", () => {
     seedHistory(0);
     bulkAppendHistoryPoints(makePoints(0, 6000));
+    flush();
 
     const history = state.history[ENTITY_ID];
     expect(history).toBeDefined();
@@ -71,6 +74,7 @@ describe("bulkAppendHistoryPoints history cap", () => {
   test("appending onto an existing 5759 keeps the cap", () => {
     seedHistory(5759);
     bulkAppendHistoryPoints(makePoints(5759, 100));
+    flush();
 
     const history = state.history[ENTITY_ID];
     expect(history).toBeDefined();
@@ -101,6 +105,7 @@ describe("history tracking is ref-counted", () => {
     await trackEntityHistory(ENTITY_ID, opts);
 
     untrackEntityHistory(ENTITY_ID);
+    flush();
 
     expect(isHistoryTracked(ENTITY_ID)).toBe(true);
     expect(state.history[ENTITY_ID]).toBeDefined();
@@ -112,6 +117,7 @@ describe("history tracking is ref-counted", () => {
 
     untrackEntityHistory(ENTITY_ID);
     untrackEntityHistory(ENTITY_ID);
+    flush();
 
     expect(isHistoryTracked(ENTITY_ID)).toBe(false);
     expect(state.history[ENTITY_ID]).toBeUndefined();
@@ -121,6 +127,7 @@ describe("history tracking is ref-counted", () => {
     await trackEntityHistory(ENTITY_ID, opts);
 
     untrackEntityHistory(ENTITY_ID);
+    flush();
 
     expect(isHistoryTracked(ENTITY_ID)).toBe(false);
     expect(state.history[ENTITY_ID]).toBeUndefined();
@@ -131,9 +138,49 @@ describe("history tracking is ref-counted", () => {
 
     await trackEntityHistory(ENTITY_ID, opts);
     untrackEntityHistory(ENTITY_ID);
+    flush();
 
     expect(isHistoryTracked(ENTITY_ID)).toBe(false);
     expect(state.history[ENTITY_ID]).toBeUndefined();
+  });
+});
+
+describe("history tracking keeps the widest window", () => {
+  const early = { startTime: new Date(0) };
+  const late = { startTime: new Date(3_600_000) };
+  let asked: number;
+  let uninstall: () => void;
+
+  beforeEach(() => {
+    asked = 0;
+    uninstall = installDataSource({
+      history: async () => {
+        asked++;
+        return {};
+      },
+    });
+  });
+
+  afterEach(() => {
+    while (isHistoryTracked(ENTITY_ID)) untrackEntityHistory(ENTITY_ID);
+    uninstall();
+    resetStore();
+  });
+
+  test("a tracker from a later start reuses the held window without asking again", async () => {
+    await trackEntityHistory(ENTITY_ID, early);
+    await trackEntityHistory(ENTITY_ID, late);
+    expect(asked).toBe(1);
+  });
+
+  test("a tracker from an earlier start asks again and both trackers still count", async () => {
+    await trackEntityHistory(ENTITY_ID, late);
+    await trackEntityHistory(ENTITY_ID, early);
+    expect(asked).toBe(2);
+    untrackEntityHistory(ENTITY_ID);
+    expect(isHistoryTracked(ENTITY_ID)).toBe(true);
+    untrackEntityHistory(ENTITY_ID);
+    expect(isHistoryTracked(ENTITY_ID)).toBe(false);
   });
 });
 

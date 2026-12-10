@@ -24,6 +24,8 @@ import type {
   EntityId,
   EntityView,
 } from "../core/types";
+import type { WidgetAreaRow, WidgetDeviceRow } from "../home-assistant/widget-registry";
+import { hassMediaUrl } from "../home-assistant/media-url";
 import { getEntityViews } from "./views";
 
 // ============================================
@@ -86,26 +88,14 @@ const membershipFor = createShared(
   { equals: sameMembers },
 );
 
-// ============================================
-// DEVICE VIEW BUILDER
-// ============================================
-
-/**
- * Build a DeviceView from registry data
- */
-export function buildDeviceView(device: DeviceRegistryEntry): DeviceView {
+function buildDeviceView(device: WidgetDeviceRow): DeviceView {
   return {
     id: device.id,
-    name: device.name ?? "",
-    nameByUser: device.name_by_user ?? null,
+    name: device.name_by_user ?? device.name ?? "",
     manufacturer: device.manufacturer ?? null,
     model: device.model ?? null,
     swVersion: device.sw_version ?? null,
     areaId: device.area_id ?? null,
-    configEntries: device.config_entries ?? [],
-    connections: device.connections ?? [],
-    identifiers: device.identifiers ?? [],
-    disabledBy: device.disabled_by ?? null,
   };
 }
 
@@ -133,13 +123,14 @@ export function areaViewEquals(a: AreaView | undefined, b: AreaView | undefined)
  *  recompute path. The getter stays reactive — read inside a tracking scope it
  *  tracks those entities' state and updates like any other store read. */
 function assembleAreaView(areaId: AreaId, membership: AreaMembership): AreaView {
-  const area = state.areas[areaId];
+  const area: WidgetAreaRow | undefined = state.areas[areaId];
   if (!area) {
     throw new Error(`Area ${areaId} not found`);
   }
 
   const devices = membership.devices.map((device) => buildDeviceView(device));
   const entityIds = membership.entityIds;
+  const picture = area.picture ?? null;
 
   return {
     id: areaId,
@@ -148,12 +139,12 @@ function assembleAreaView(areaId: AreaId, membership: AreaMembership): AreaView 
     aliases: Array.isArray(area.aliases) ? area.aliases : [],
     floorId: area.floor_id ?? null,
     icon: area.icon ?? null,
-    picture: area.picture ?? null,
+    get picture(): string | null {
+      return picture === null ? null : (hassMediaUrl(picture) ?? null);
+    },
     labels: Array.isArray(area.labels) ? area.labels : [],
     temperatureEntityId: area.temperature_entity_id ?? null,
     humidityEntityId: area.humidity_entity_id ?? null,
-    createdAt: area.created_at ?? "",
-    modifiedAt: area.modified_at ?? "",
     devices,
     entityIds,
     deviceIds: devices.map((d) => d.id),
@@ -161,6 +152,11 @@ function assembleAreaView(areaId: AreaId, membership: AreaMembership): AreaView 
       return entityIds.length > 0 ? getEntityViews(entityIds) : [];
     },
   };
+}
+
+/** The ids of the entities one area holds, without building its views. */
+export function areaEntityIds(areaId: AreaId): readonly EntityId[] {
+  return state.areas[areaId] ? membershipFor(areaId).entityIds : [];
 }
 
 /**
@@ -179,15 +175,4 @@ export function getAreaViews(): AreaView[] {
   return Object.keys(state.areas).map((areaId) =>
     assembleAreaView(areaId, membership.get(areaId) ?? NO_MEMBERS),
   );
-}
-
-/**
- * Get area view
- */
-export function getAreaView(areaId: AreaId): AreaView | undefined {
-  try {
-    return buildAreaView(areaId);
-  } catch {
-    return undefined;
-  }
 }

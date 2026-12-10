@@ -1,16 +1,14 @@
 /**
  * Connection Manager
  *
- * Connection state accessors and initial data loading.
+ * Disconnect and initial data loading.
  *
  * @packageDocumentation
  */
 
-import type { Auth, ConnectionOptions as HAConnectionOptions } from "home-assistant-js-websocket";
-import { batch } from "solid-js";
 import { mergeConfig, mergeEntities, mergeSlice } from "../core/merge";
 import { setPrivilegedConn } from "../core/privileged-conn";
-import { type HaLink, setLocalState, state } from "../core/store";
+import { type HaLink, setLocalState } from "../core/store";
 import {
   decodeAreas,
   decodeConfig,
@@ -21,24 +19,6 @@ import {
   decodeStates,
 } from "../core/wire";
 import { appendMovedHistory } from "../history/points";
-import type { OAuthOptions } from "./auth";
-
-// ============================================
-// CONNECTION OPTIONS
-// ============================================
-
-/**
- * @deprecated Nothing reads these options since the worker bridge became the only connection. Removed in 2.0.0.
- */
-export interface ConnectionOptions {
-  url: string;
-  auth: Auth | string | OAuthOptions;
-  createSocket?: HAConnectionOptions["createSocket"];
-  onConnect?: () => void;
-  onDisconnect?: () => void;
-  onReconnect?: () => void;
-  onError?: (error: Error) => void;
-}
 
 // ============================================
 // CONNECTION STATE
@@ -50,20 +30,7 @@ export interface ConnectionOptions {
 export function disconnect(): void {
   setPrivilegedConn(null);
   setLocalState("connectionState", "disconnected");
-}
-
-/**
- * Check if currently connected
- */
-export function isConnected(): boolean {
-  return state.connectionState === "connected";
-}
-
-/**
- * Get the connection's connected flag, for a connection indicator in the UI.
- */
-export function getConnectionState(): boolean {
-  return state.connectionState === "connected";
+  setLocalState("entitiesLoaded", false);
 }
 
 // ============================================
@@ -91,23 +58,23 @@ export async function loadInitialData(conn: Pick<HaLink, "sendMessagePromise">):
     // While Home Assistant starts, integrations not loaded yet list none of their entities.
     const listed = decodedConfig?.state === "RUNNING" ? home?.listed : undefined;
     // One home, one change: a reader sees entities with their registries or none of it.
-    batch(() => {
-      const moved = home ? mergeEntities(home.entities, listed) : [];
-      const slices = {
-        entityRegistry: decodeEntityRegistry(entityRegistry),
-        devices: decodeDevices(devices),
-        areas: decodeAreas(areas),
-        floors: decodeFloors(floors),
-        labels: decodeLabels(labels),
-      };
-      if (slices.entityRegistry) mergeSlice("entityRegistry", slices.entityRegistry);
-      if (slices.devices) mergeSlice("devices", slices.devices);
-      if (slices.areas) mergeSlice("areas", slices.areas);
-      if (slices.floors) mergeSlice("floors", slices.floors);
-      if (slices.labels) mergeSlice("labels", slices.labels);
-      if (decodedConfig) mergeConfig(decodedConfig);
-      appendMovedHistory(moved);
-    });
+    const moved = home ? mergeEntities(home.entities, listed) : [];
+    const undecoded: string[] = [];
+    const slices = {
+      entityRegistry: decodeEntityRegistry(entityRegistry, undecoded),
+      devices: decodeDevices(devices),
+      areas: decodeAreas(areas),
+      floors: decodeFloors(floors),
+      labels: decodeLabels(labels),
+    };
+    if (slices.entityRegistry) mergeSlice("entityRegistry", slices.entityRegistry, undecoded);
+    if (slices.devices) mergeSlice("devices", slices.devices);
+    if (slices.areas) mergeSlice("areas", slices.areas);
+    if (slices.floors) mergeSlice("floors", slices.floors);
+    if (slices.labels) mergeSlice("labels", slices.labels);
+    if (decodedConfig) mergeConfig(decodedConfig);
+    appendMovedHistory(moved);
+    setLocalState("entitiesLoaded", true);
   } catch (error) {
     console.error("Error loading initial data:", error);
     throw error;

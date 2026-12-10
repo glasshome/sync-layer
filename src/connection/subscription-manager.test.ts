@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { settle } from "../testing/ha-wire";
+import { settle } from "../home-assistant/ha-wire";
 import {
   registerEntity,
   setManagerConnection,

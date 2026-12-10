@@ -8,11 +8,12 @@ import {
 import { type Connection, createConnection, createSocket } from "home-assistant-js-websocket";
 import { coalesce } from "../core/coalesce";
 import { decodeDevices, decodeEntityRegistry } from "../core/wire";
-import { enforceServiceCall, RegistryMirror } from "./enforcement";
+import { isCommandRequest, routeCommand } from "./command-route";
+import { enforceServiceCall, RegistryMirror, type ServiceCallShape } from "./enforcement";
 import type {
   MainToWorker,
   SocketClose,
-  WidgetServiceCall,
+  WidgetPortRequest,
   WidgetServiceResult,
   WorkerToMain,
 } from "./protocol";
@@ -22,7 +23,7 @@ import { invalidAuthReason, proxyAuth, reconnectErrorMessage } from "./proxy-aut
  * HA bridge worker. Owns the socket, which never reaches the main thread, and
  * holds no HA token: the relay authenticates upstream. The privileged channel
  * (the worker's own port) tunnels arbitrary HA traffic for the host. Widget
- * MessagePorts get exactly one verb, call_service, validated against the
+ * MessagePorts get a service call and a command, each validated against the
  * widget's granted capabilities with the worker's own registry mirror, so
  * enforcement does not trust anything computed in the widget's realm.
  */
@@ -123,13 +124,43 @@ export function runHaBridgeWorker(scope: WorkerScope): void {
 
   // ---- widget channel ----
 
+  function sendCall(call: ServiceCallShape): Promise<unknown> {
+    if (!conn) return Promise.reject(new Error("Not connected"));
+    return conn.sendMessagePromise({
+      type: "call_service",
+      domain: call.domain,
+      service: call.service,
+      service_data: call.data ?? {},
+      ...(call.target ? { target: call.target } : {}),
+    });
+  }
+
   function attachWidgetPort(widgetId: string, caps: CapabilityGrant[], port: MessagePort): void {
     widgets.get(widgetId)?.port.close();
     widgets.set(widgetId, { port, caps });
 
-    port.onmessage = async (ev: MessageEvent<WidgetServiceCall>) => {
-      const call = ev.data;
+    port.onmessage = async (ev: MessageEvent<WidgetPortRequest>) => {
       const reply = (msg: WidgetServiceResult) => port.postMessage(msg);
+      if (isCommandRequest(ev.data)) {
+        reply(
+          await routeCommand(caps, ev.data, {
+            connected: () => conn !== null,
+            send: sendCall,
+            denied: (verdict, rpc) =>
+              post({
+                k: "denial",
+                widgetId,
+                domain: rpc.kind,
+                service: rpc.command,
+                entityIds: verdict.entityIds,
+                message: verdict.message,
+              }),
+            errorText: errText,
+          }),
+        );
+        return;
+      }
+      const call = ev.data;
 
       const verdict = enforceServiceCall(caps, call, registry);
       if (!verdict.allowed) {

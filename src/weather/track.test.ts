@@ -1,7 +1,11 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, expectTypeOf, test } from "bun:test";
+import { createRoot, flush } from "solid-js";
+import { installDataSource } from "../core/data-source";
+import { useForecast } from "../solid/hooks";
 import { setPrivilegedConn } from "../core/privileged-conn";
 import { resetStore, state } from "../core/store";
 import { forceResubscribeForecasts, resetForecastTracking, trackForecast } from "./track";
+import type { Condition } from "@glasshome/widget-contract";
 import type { WeatherForecast } from "./types";
 
 interface Sub {
@@ -10,7 +14,7 @@ interface Sub {
   unsubbed: boolean;
 }
 
-function makeFakeConn() {
+function makeFakeConn(opts?: { rejectSubscribe?: boolean }) {
   const subs: Sub[] = [];
   return {
     subs,
@@ -21,6 +25,7 @@ function makeFakeConn() {
       return Promise.resolve(() => {});
     },
     subscribeMessage<T>(callback: (m: T) => void, message: unknown) {
+      if (opts?.rejectSubscribe) return Promise.reject(new Error("boom"));
       const sub: Sub = {
         message: message as Record<string, unknown>,
         push: callback as Sub["push"],
@@ -69,8 +74,10 @@ describe("trackForecast", () => {
     trackForecast(W, "daily");
     await settle();
     conn.subs[0]?.push({ forecast: [{ datetime: "2026-09-23", temperature: 20 }] });
+    flush();
     expect(state.forecasts[W]?.forecasts.daily?.[0]?.temperature).toBe(20);
     conn.subs[0]?.push({ forecast: [{ datetime: "2026-09-24", temperature: 12 }] });
+    flush();
     expect(state.forecasts[W]?.forecasts.daily?.[0]?.temperature).toBe(12);
   });
 
@@ -81,5 +88,81 @@ describe("trackForecast", () => {
     setPrivilegedConn(conn);
     await forceResubscribeForecasts();
     expect(conn.subs.length).toBe(1);
+  });
+});
+
+describe("useForecast", () => {
+  test("a mounted reader tracks the named types and releases them on dispose", () => {
+    const tracked: string[] = [];
+    const released: string[] = [];
+    const uninstall = installDataSource({
+      trackForecast: (entityId, type) => {
+        tracked.push(`${entityId}:${type}`);
+        return () => void released.push(`${entityId}:${type}`);
+      },
+    });
+    const dispose = createRoot((d) => {
+      useForecast(() => "weather.home", ["daily"]);
+      return d;
+    });
+    flush();
+    expect(tracked).toEqual(["weather.home:daily"]);
+    expect(released).toEqual([]);
+    dispose();
+    expect(released).toEqual(["weather.home:daily"]);
+    uninstall();
+  });
+
+  test("an empty ref tracks nothing", () => {
+    const tracked: string[] = [];
+    const uninstall = installDataSource({
+      trackForecast: (entityId, type) => {
+        tracked.push(`${entityId}:${type}`);
+        return () => {};
+      },
+    });
+    const dispose = createRoot((d) => {
+      useForecast(() => [], ["daily"]);
+      return d;
+    });
+    flush();
+    expect(tracked).toEqual([]);
+    dispose();
+    uninstall();
+  });
+
+  test("a failed forecast subscription stores a kind (R-70)", async () => {
+    setPrivilegedConn(makeFakeConn({ rejectSubscribe: true }));
+    const untrack = trackForecast(W, "daily");
+    await settle();
+    flush();
+    expect(state.forecasts[W]?.errors.daily).toEqual({ kind: "failed" });
+    untrack();
+  });
+
+  test("a pushed forecast keeps its listed keys and reads an unknown condition as absent", async () => {
+    const conn = makeFakeConn();
+    setPrivilegedConn(conn);
+    const untrack = trackForecast(W, "daily");
+    await settle();
+    conn.subs[0]?.push({
+      forecast: [
+        { datetime: "d1", temperature: 4, condition: "rainy", native_temperature: 5 },
+        { datetime: "d2", condition: "volcanic" },
+      ] as unknown as WeatherForecast[],
+    });
+    flush();
+    expect(state.forecasts[W]?.forecasts.daily).toEqual([
+      { datetime: "d1", temperature: 4, condition: "rainy" },
+      { datetime: "d2" },
+    ]);
+    untrack();
+  });
+
+  test("a forecast is closed and types its condition", () => {
+    const forecast: WeatherForecast = { datetime: "2026-12-06T00:00:00Z" };
+    // @ts-expect-error unknown forecast key
+    void forecast.native_temperature;
+    expectTypeOf<WeatherForecast["condition"]>().toEqualTypeOf<Condition | undefined>();
   });
 });

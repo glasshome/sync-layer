@@ -1,3 +1,5 @@
+import type { Command, Kind } from "@glasshome/widget-contract";
+
 /**
  * Command types
  *
@@ -5,8 +7,6 @@
  *
  * @packageDocumentation
  */
-
-import type { Domain, ServiceCall, ServiceName } from "@glasshome/ha-types";
 
 // ============================================
 // SERVICE CALL TYPES
@@ -28,87 +28,18 @@ export interface ServiceTarget {
   area_id?: string | string[];
 }
 
-/**
- * Service call with full context
- */
-export interface ServiceCallContext {
-  /** Domain (e.g., "light", "switch") */
-  domain: Domain;
+/** A GlassHome command on entities of one kind; the home's adapter lowers it after the grant check. */
+export type EntityCommandRpc = {
+  kind: Kind;
+  command: Command;
+  entityIds: readonly string[];
+  value?: unknown;
+  /** What the host reads of the targets before lowering; a widget's own value is replaced. */
+  facts?: CommandFacts;
+};
 
-  /** Service name (e.g., "turn_on", "toggle") */
-  service: ServiceName<Domain>;
-
-  /** Service data */
-  serviceData?: ServiceCall<Domain, ServiceName<Domain>>;
-
-  /** Target entities/devices/areas */
-  target?: ServiceTarget;
-}
-
-// ============================================
-// COMMAND RESULT TYPES
-// ============================================
-
-/**
- * Command success result
- */
-interface CommandSuccess<T = unknown> {
-  success: true;
-  result: T;
-}
-
-/**
- * Command error result
- */
-interface CommandError {
-  success: false;
-  error: {
-    code: string;
-    message: string;
-  };
-}
-
-/**
- * Command result (success or error)
- */
-export type CommandResult<T = unknown> = CommandSuccess<T> | CommandError;
-
-// ============================================
-// ENTITY UPDATE TYPES
-// ============================================
-
-/**
- * Entity registry update fields
- *
- * Fields that can be updated in the entity registry
- */
-export interface EntityUpdateFields {
-  /** Friendly name */
-  name?: string;
-
-  /** Icon */
-  icon?: string;
-
-  /** Area ID */
-  area_id?: string | null;
-
-  /** Disabled by (null to enable) */
-  disabled_by?: string | null;
-
-  /** Hidden by (null to unhide) */
-  hidden_by?: string | null;
-}
-
-/**
- * Command execution options
- */
-export interface CommandOptions {
-  /** Timeout in milliseconds */
-  timeout?: number;
-
-  /** Retry on failure */
-  retry?: boolean;
-
-  /** Number of retry attempts */
-  retries?: number;
-}
+/** Covers whose slats only open and close, and covers whose slats can stop. */
+export type CommandFacts = {
+  steppedTilt?: readonly string[];
+  stopsTilt?: readonly string[];
+};

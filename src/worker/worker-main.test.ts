@@ -13,6 +13,7 @@ const listeners = new Map<string, Array<() => void>>();
 const emit = (type: string) => listeners.get(type)?.forEach((fn) => fn());
 
 const sent: string[] = [];
+const calls: unknown[] = [];
 const haEvents = new Map<string, Array<() => void>>();
 
 const fakeConnection = {
@@ -20,6 +21,7 @@ const fakeConnection = {
     void listeners.set(type, [...(listeners.get(type) ?? []), fn]),
   sendMessagePromise: async (message: { type: string }) => {
     sent.push(message.type);
+    if (message.type === "call_service") calls.push(message);
     return [];
   },
   subscribeEvents: async (fn: () => void, type: string) => {
@@ -118,5 +120,121 @@ describe("worker registry mirror", () => {
 
     expect(sent.filter((t) => t === "config/entity_registry/list")).toHaveLength(1);
     expect(sent.filter((t) => t === "config/device_registry/list")).toHaveLength(1);
+  });
+});
+
+describe("worker command route", () => {
+  async function widget(caps: unknown[]) {
+    const { posted, scope } = await startWorker();
+    const channel = new MessageChannel();
+    await scope.onmessage?.({
+      data: { k: "register_widget", widgetId: "w1", caps },
+      ports: [channel.port2],
+    } as unknown as MessageEvent);
+    const ask = (message: unknown) =>
+      new Promise<unknown>((resolve) => {
+        channel.port1.onmessage = (ev) => resolve(ev.data);
+        channel.port1.postMessage(message);
+      });
+    return { posted, ask, close: () => channel.port1.close() };
+  }
+
+  test("an allowed command reaches the home as the services it lowers to", async () => {
+    calls.length = 0;
+    const { ask, close } = await widget([
+      { domain: "switch", access: "control", entities: ["switch.kettle", "input_boolean.guest"] },
+    ]);
+    const reply = await ask({
+      id: 1,
+      rpc: {
+        kind: "switch",
+        command: "power",
+        entityIds: ["switch.kettle", "input_boolean.guest"],
+        value: true,
+      },
+    });
+    close();
+    expect(reply).toEqual({ id: 1, ok: true });
+    expect(calls).toEqual([
+      {
+        type: "call_service",
+        domain: "switch",
+        service: "turn_on",
+        service_data: {},
+        target: { entity_id: ["switch.kettle"] },
+      },
+      {
+        type: "call_service",
+        domain: "input_boolean",
+        service: "turn_on",
+        service_data: {},
+        target: { entity_id: ["input_boolean.guest"] },
+      },
+    ]);
+  });
+
+  test("a refused command sends nothing and tells the host", async () => {
+    calls.length = 0;
+    const { ask, posted, close } = await widget([{ domain: "switch", access: "control" }]);
+    const reply = await ask({
+      id: 2,
+      rpc: { kind: "switch", command: "power", entityIds: ["input_boolean.guest"], value: true },
+    });
+    close();
+    expect(reply).toMatchObject({ id: 2, ok: false, code: "CAPABILITY_DENIED" });
+    expect(calls).toEqual([]);
+    expect(posted).toContainEqual(
+      expect.objectContaining({ k: "denial", widgetId: "w1", domain: "switch", service: "power" }),
+    );
+  });
+
+  test("a command word the contract does not know is refused", async () => {
+    calls.length = 0;
+    const { ask, close } = await widget([{ domain: "light", access: "control" }]);
+    const reply = await ask({
+      id: 3,
+      rpc: { kind: "light", command: "turn_on", entityIds: ["light.a"] },
+    });
+    close();
+    expect(reply).toMatchObject({ id: 3, ok: false, code: "CAPABILITY_DENIED" });
+    expect(calls).toEqual([]);
+  });
+
+  test("an allowed command with no form for its value answers unsupported", async () => {
+    calls.length = 0;
+    const { ask, close } = await widget([{ domain: "light", access: "control" }]);
+    const reply = await ask({
+      id: 4,
+      rpc: { kind: "light", command: "level", entityIds: ["light.a"], value: 400 },
+    });
+    close();
+    expect(reply).toMatchObject({ id: 4, ok: false, code: "UNSUPPORTED" });
+    expect(calls).toEqual([]);
+  });
+
+  test("the host's facts choose the stepped slat service", async () => {
+    calls.length = 0;
+    const { ask, close } = await widget([{ domain: "cover", access: "control" }]);
+    const reply = await ask({
+      id: 5,
+      rpc: {
+        kind: "cover",
+        command: "tilt",
+        entityIds: ["cover.blind"],
+        value: 0,
+        facts: { steppedTilt: ["cover.blind"], stopsTilt: "not a list" },
+      },
+    });
+    close();
+    expect(reply).toEqual({ id: 5, ok: true });
+    expect(calls).toEqual([
+      {
+        type: "call_service",
+        domain: "cover",
+        service: "close_cover_tilt",
+        service_data: {},
+        target: { entity_id: ["cover.blind"] },
+      },
+    ]);
   });
 });

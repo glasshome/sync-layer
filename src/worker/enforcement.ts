@@ -1,4 +1,6 @@
 import { type CapabilityGrant, matchesCapability } from "@glasshome/widget-contract";
+import type { EntityCommandRpc } from "../commands/types";
+import { homeAssistantAdapter } from "../home-assistant";
 
 /**
  * Capability enforcement for widget service calls. Pure and registry-backed:
@@ -264,4 +266,48 @@ export function enforceServiceCall(
     entityIds,
     message: `Call to ${call.domain}.${call.service} is not covered by the widget's granted capabilities`,
   };
+}
+
+export type CommandVerdict =
+  | { allowed: true; entityIds: string[]; calls: readonly ServiceCallShape[] }
+  | { allowed: false; entityIds: string[]; refusal: "refused" | "unsupported"; message: string };
+
+/** One predicate for every command: each entity is of the command's kind, and a grant covers the word on them. */
+export function grantsCommand(
+  caps: readonly CapabilityGrant[],
+  rpc: Pick<EntityCommandRpc, "kind" | "command" | "entityIds">,
+): boolean {
+  const entityIds = [...rpc.entityIds];
+  if (entityIds.length === 0) return false;
+  if (entityIds.some((id) => homeAssistantAdapter.kindOf(id) !== rpc.kind)) return false;
+  return matchesCapability(caps, { domain: rpc.kind, service: rpc.command, entityIds });
+}
+
+/** Only a command the predicate allowed lowers to services. */
+export function enforceCommand(
+  caps: readonly CapabilityGrant[],
+  rpc: EntityCommandRpc,
+): CommandVerdict {
+  const entityIds = [...rpc.entityIds];
+  const refused = (why: string): CommandVerdict => ({
+    allowed: false,
+    entityIds,
+    refusal: "refused",
+    message: `Command ${rpc.kind}.${rpc.command} ${why}`,
+  });
+  if (!grantsCommand(caps, rpc))
+    return refused("is not covered by the widget's granted capabilities");
+  const calls = homeAssistantAdapter.lowerCommand(rpc);
+  if ("kind" in calls) {
+    return {
+      allowed: false,
+      entityIds,
+      refusal: "unsupported",
+      message: `Command ${rpc.kind}.${rpc.command} has no form this home runs for that value`,
+    };
+  }
+  if (calls.some((call) => namesNetworkUrl(call.data))) {
+    return refused("names a network address or a template");
+  }
+  return { allowed: true, entityIds, calls };
 }

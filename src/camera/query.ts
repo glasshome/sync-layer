@@ -4,11 +4,10 @@
  * @packageDocumentation
  */
 
-import { produce } from "solid-js/store";
 import { setLocalState, state } from "../core/store";
 import type { EntityId } from "../core/types";
 import { fetchStreamData } from "./fetch";
-import type { CameraStreamData, EntityStreamQueryOptions, StreamFormat } from "./types";
+import type { CameraStreamData, EntityStreamQueryOptions } from "./types";
 
 const DEFAULT_REFRESH_INTERVAL = 4 * 60 * 1000;
 
@@ -35,12 +34,9 @@ export async function getStream(
     if (autoRefresh && needsStreamRefresh(cached, refreshInterval)) {
       void fetchStreamData(entityId, { format, autoRefresh, refreshInterval }).then(
         (streamData) => {
-          setLocalState(
-            "streams",
-            produce((map) => {
-              map[entityId] = streamData;
-            }),
-          );
+          setLocalState("streams", (map) => {
+            map[entityId] = streamData;
+          });
         },
       );
     }
@@ -49,29 +45,9 @@ export async function getStream(
 
   const streamData = await fetchStreamData(entityId, { format, autoRefresh, refreshInterval });
 
-  setLocalState(
-    "streams",
-    produce((map) => {
-      map[entityId] = streamData;
-    }),
-  );
+  setLocalState("streams", (map) => {
+    map[entityId] = streamData;
+  });
 
   return streamData;
-}
-
-/**
- * Refresh stream for a camera entity
- */
-export async function refreshStream(
-  entityId: EntityId,
-  format: StreamFormat = "hls",
-): Promise<CameraStreamData> {
-  setLocalState(
-    "streams",
-    produce((map) => {
-      delete map[entityId];
-    }),
-  );
-
-  return getStream(entityId, { format });
 }

@@ -3,8 +3,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 // Internal path on purpose: the package entry no longer exports store writers,
 // because the host serves that entry to widget bundles (finding 46).
 import { resetStore, setState } from "../core/store";
-import { createRoot } from "solid-js";
-import { useCurrency, useHassConfig, useLocale, useTemperatureUnit, useUnitSystem } from "./hooks";
+import { createRoot, flush } from "solid-js";
+import { useHassConfig, useLocale } from "./hooks";
 
 function makeConfig(overrides: Partial<HassConfig>): HassConfig {
   return {
@@ -29,33 +29,48 @@ function makeConfig(overrides: Partial<HassConfig>): HassConfig {
 }
 
 describe("config localization hooks", () => {
-  afterEach(() => resetStore());
+  afterEach(() => {
+    resetStore();
+    flush();
+  });
 
-  test("default to °C / en / USD when no config is loaded", () => {
+  test("useHassConfig carries the six keys the realm sends", () => {
+    setState((s) => {
+      s.config = makeConfig({});
+    });
+    flush();
     createRoot((dispose) => {
-      expect(useHassConfig()()).toBeNull();
-      expect(useUnitSystem()()).toBeNull();
-      expect(useTemperatureUnit()()).toBe("°C");
-      expect(useLocale()()).toBe("en");
-      expect(useCurrency()()).toBe("USD");
+      expect(Object.keys(useHassConfig()() ?? {}).sort()).toEqual([
+        "country",
+        "currency",
+        "language",
+        "time_zone",
+        "unit_system",
+        "version",
+      ]);
       dispose();
     });
   });
 
-  test("reflect a Fahrenheit / German / Euro config", () => {
+  test("default to en when no config is loaded", () => {
     createRoot((dispose) => {
-      setState(
-        "config",
-        makeConfig({
-          unit_system: { length: "mi", mass: "lb", temperature: "°F", volume: "gal" },
-          language: "de",
-          currency: "EUR",
-        }),
-      );
-      expect(useTemperatureUnit()()).toBe("°F");
+      expect(useHassConfig()()).toBeNull();
+      expect(useLocale()()).toBe("en");
+      dispose();
+    });
+  });
+
+  test("reflect a German config", () => {
+    setState((s) => {
+      s.config = makeConfig({
+        unit_system: { length: "mi", mass: "lb", temperature: "°F", volume: "gal" },
+        language: "de",
+        currency: "EUR",
+      });
+    });
+    flush();
+    createRoot((dispose) => {
       expect(useLocale()()).toBe("de");
-      expect(useCurrency()()).toBe("EUR");
-      expect(useUnitSystem()()?.length).toBe("mi");
       dispose();
     });
   });

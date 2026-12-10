@@ -4,18 +4,32 @@
  * This file defines types that are:
  * 1. **Used from ha-types**: WebSocket commands, events, registry entries
  * 2. **Runtime data structures**: Entity states, device/area/floor/label registries
- *    (These should eventually be moved to ha-types but are defined here for now
- *    as ha-types currently only has WebSocket command types)
  * 3. **Sync-layer specific**: EntityView, views
  *
  * @packageDocumentation
  */
 
 import type { AreaEntry, DeviceEntry, EntityCategory } from "@glasshome/ha-types";
+import type {
+  Command,
+  CommandOf,
+  DeviceClassOf,
+  Kind,
+  Reach,
+  StateOf,
+} from "@glasshome/widget-contract";
 
 // ============================================
 // BASIC TYPES
 // ============================================
+
+/** What a watch reports when its source fails: a kind, never an Error or its message. */
+export type WatchError = { kind: "refused" | "failed" | (string & {}) };
+
+/** What `field.entity(kind)` stores: no entity, or one id. */
+export type EntityRef<K extends Kind> = (readonly [] | readonly [string]) & {
+  readonly __kind?: K;
+};
 
 /**
  * Unique entity identifier (e.g., "light.living_room")
@@ -50,8 +64,6 @@ export type LabelId = string;
 // ============================================
 // ENTITY STATE (Runtime Data Structures)
 // ============================================
-// TODO: These should be moved to @glasshome/ha-types
-// Currently ha-types only has WebSocket command types, not response data structures
 
 /**
  * Runtime entity state from Home Assistant
@@ -64,8 +76,8 @@ export interface HassEntity {
   entity_id: EntityId;
   /** Current state value (e.g., "on", "off", "23.5") */
   state: string;
-  /** Entity attributes (brightness, temperature, etc.) */
-  // oxlint-disable-next-line typescript/no-explicit-any -- public signature; tighten in 2.0
+  /** Entity attributes, as Home Assistant sends them */
+  // oxlint-disable-next-line typescript/no-explicit-any -- Home Assistant attributes are open; widgets read them only through widget-sdk/hass
   attributes: Record<string, any>;
   /** ISO 8601 timestamp of last state change */
   last_changed: string;
@@ -149,7 +161,6 @@ export interface LabelRegistryEntry {
 // ============================================
 // STATISTICS (Runtime Data Structures)
 // ============================================
-// TODO: These should be moved to @glasshome/ha-types
 
 /**
  * Statistics metadata
@@ -201,115 +212,151 @@ export interface StatisticData {
 // ENTITY VIEW (sync-layer specific)
 // ============================================
 
-/**
- * Unified entity view combining runtime state and registry metadata
- *
- * This is the primary interface for working with entities in the sync-layer.
- * It combines live state data with registry metadata to provide a complete
- * view of an entity.
- */
-export interface EntityView {
-  // ========== Runtime State ==========
-  /** Unique entity identifier */
+/** The view as the home's own records give it: Home Assistant's attributes and registry fields. */
+export interface RawEntityView {
   id: EntityId;
-  /** Entity domain (e.g., "light", "sensor") */
   domain: EntityDomain;
-  /** Current state value */
   state: string;
-  /**
-   * Entity attributes from Home Assistant, excluding keys that are
-   * surfaced as canonical resolved fields elsewhere on EntityView
-   * (`deviceClass`, `unitOfMeasurement`, `friendlyName`, `icon`).
-   * Use those fields instead of reaching into `attributes`.
-   */
+  /** Home Assistant attributes, minus the keys lifted into `deviceClass`, `unitOfMeasurement`, `friendlyName` and `icon`. */
   attributes: Omit<
-    // oxlint-disable-next-line typescript/no-explicit-any -- public signature; tighten in 2.0
+    // oxlint-disable-next-line typescript/no-explicit-any -- Home Assistant attributes are open; widgets read them only through widget-sdk/hass
     Record<string, any>,
     "device_class" | "unit_of_measurement" | "friendly_name" | "icon"
   >;
   lastChanged: Date;
   lastUpdated: Date;
-  /** Event context */
   context: {
     id: string;
     parentId: string | null;
     userId: string | null;
   };
-
-  // ========== Registry Metadata ==========
-  /** Entity name (from registry or friendly_name) */
   name: string;
-  /** Friendly display name */
   friendlyName: string;
-  /** Area ID where entity is located */
   areaId: AreaId | null;
-  /** Device ID this entity belongs to */
   deviceId: DeviceId | null;
-  /** Platform/integration that provides this entity */
   platform: string;
   /** Home Assistant's translation key for this entity, which names its state texts */
   translationKey?: string | null;
-  /** Unique ID from integration */
-  uniqueId: string | null;
-
-  // ========== Computed Properties ==========
-  /** Whether entity is disabled */
   isDisabled: boolean;
-  /** Whether entity is hidden */
   isHidden: boolean;
-  /** Resolved icon (registry icon, attribute icon, or domain default) */
   icon: string | null;
-  /** Icon source (registry, attribute, or default) */
   iconSource: "registry" | "attribute" | "default";
-  /** Entity category (config, diagnostic, or null) */
   entityCategory: EntityCategory | null;
-
-  // ========== Collections ==========
-  /** Labels applied to this entity */
   labels: LabelId[];
-  /** Entity aliases */
   aliases: string[];
-
-  // ========== Optional Extended Data ==========
-  /** Device class (e.g., "temperature", "humidity") */
   deviceClass?: string | null;
-  /** Unit of measurement */
   unitOfMeasurement?: string | null;
-  /** Supported features bitmask */
   supportedFeatures?: number;
 }
+
+/** A numeric span a ranged command takes. */
+export type CommandRange = { min: number; max: number; step: number };
+
+/** What a widget reads of one entity of kind K, in GlassHome words; `state` is null with no reading, and `reach` says whether the home can reach the device. */
+export type KindEntityView<K extends Kind> = {
+  id: EntityId;
+  kind: K;
+  state: StateOf<K> | null;
+  reach: Reach;
+  on: boolean;
+  name: string;
+  friendlyName: string;
+  areaId: AreaId | null;
+  deviceId: DeviceId | null;
+  icon: string | null;
+  deviceClass: Exclude<DeviceClassOf<K>, undefined> | null;
+  unitOfMeasurement: string | null;
+  lastChanged: Date;
+  lastUpdated: Date;
+  labels: readonly string[];
+  aliases: readonly string[];
+  level?: number;
+  color?: { h: number; s: number };
+  colorTemp?: number;
+  effect?: string;
+  position?: number;
+  tilt?: number;
+  open?: boolean;
+  locked?: boolean;
+  setpoint?: number | { low: number; high: number };
+  value?: number;
+  mode?: string;
+  preset?: string;
+  fanMode?: string;
+  oscillating?: boolean;
+  option?: string;
+  direction?: string;
+  activity?: string;
+  current?: number;
+  humidity?: number;
+  volume?: number;
+  muted?: boolean;
+  playing?: boolean;
+  shuffle?: boolean;
+  repeat?: string;
+  soundMode?: string;
+  members?: readonly string[];
+  media?: {
+    title?: string;
+    artist?: string;
+    album?: string;
+    duration?: number;
+    position?: number;
+    positionAt?: Date;
+  };
+  source?: string;
+  battery?: number;
+  picture?: string;
+  /** `live` names the live transport the camera offers, when it offers one. */
+  stream?: { snapshot: string; mjpeg?: string; live?: "webrtc" | "hls" };
+  brand?: string;
+  model?: string;
+  motionDetection?: boolean;
+  feelsLike?: number;
+  uvIndex?: number;
+  wind?: { speed: number; bearing?: number; unit: string };
+  pressure?: { value: number; unit: string };
+  visibility?: { value: number; unit: string };
+  can: Readonly<Partial<Record<CommandOf<K>, boolean>>>;
+  options: Readonly<Partial<Record<CommandOf<K>, readonly string[]>>>;
+  range: Readonly<Partial<Record<CommandOf<K>, CommandRange>>>;
+};
+
+/** An entity of no GlassHome kind (a Home Assistant automation or helper): its own domain word, never on, no command. */
+export type OtherEntityView = Omit<
+  KindEntityView<Kind>,
+  "kind" | "state" | "on" | "deviceClass" | "can" | "options" | "range"
+> & {
+  kind: string;
+  state: string | null;
+  on: false;
+  deviceClass: null;
+  can: Readonly<Partial<Record<Command, never>>>;
+  options: Readonly<Partial<Record<Command, never>>>;
+  range: Readonly<Partial<Record<Command, never>>>;
+};
+
+/** One entity's view: of kind K, or with no kind argument any entity, one of no kind included. */
+export type EntityView<K extends Kind = Kind> = [Kind] extends [K]
+  ? KindEntityView<Kind> | OtherEntityView
+  : KindEntityView<K>;
+
+/** What `field.entities(kind)` stores: entity ids of one kind. */
+export type EntityList<K extends Kind> = readonly string[] & { readonly __kind?: K };
 
 // ============================================
 // DEVICE VIEW (sync-layer specific)
 // ============================================
 
-/**
- * Device view combining registry data with computed properties
- */
+/** What a widget shows of a device. */
 export interface DeviceView {
-  // ========== Registry Data ==========
-  /** Unique device identifier */
   id: DeviceId;
-  /** Device name */
+  /** The homeowner's name for the device, else the integration's. */
   name: string;
-  /** User-friendly name */
-  nameByUser: string | null;
-  /** Manufacturer */
   manufacturer: string | null;
-  /** Model */
   model: string | null;
-  /** Software version */
   swVersion: string | null;
-  /** Area ID where device is located */
   areaId: AreaId | null;
-  /** Configuration entry IDs */
-  configEntries: string[];
-  /** Device connections */
-  connections: Array<[string, string]>;
-  /** Device identifiers */
-  identifiers: Array<[string, string]>;
-  /** Whether device is disabled */
-  disabledBy: string | null;
 }
 
 // ============================================
@@ -333,7 +380,7 @@ export interface AreaView {
   floorId: FloorId | null;
   /** Area icon */
   icon: string | null;
-  /** Area picture */
+  /** Area picture, a loadable URL */
   picture: string | null;
   /** Labels applied to this area */
   labels: LabelId[];
@@ -341,10 +388,6 @@ export interface AreaView {
   temperatureEntityId: EntityId | null;
   /** Humidity entity ID for this area */
   humidityEntityId: EntityId | null;
-  /** Created timestamp */
-  createdAt: string;
-  /** Last modified timestamp */
-  modifiedAt: string;
 
   // ========== Computed (via Query Engine) ==========
   /** Entities in this area (direct + via devices) - uses query engine */
@@ -374,26 +417,6 @@ export type ConnectionState =
 // ============================================
 // UTILITY TYPES
 // ============================================
-
-/**
- * Unsubscribe function returned by subscriptions
- */
-export type UnsubscribeFunc = () => void;
-
-/**
- * Generic callback type
- */
-export type Callback<T> = (data: T) => void;
-
-/**
- * Predicate function for filtering
- */
-export type PredicateFunc<T> = (item: T) => boolean;
-
-/**
- * Mapping function for transformations
- */
-export type MapFunc<T, R> = (item: T) => R;
 
 // ============================================
 // TYPE GUARDS

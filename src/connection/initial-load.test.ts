@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { createMemo, createRoot } from "solid-js";
 import { resetStore, state } from "../core/store";
-import { configWire } from "../testing/ha-wire";
+import { configWire } from "../home-assistant/ha-wire";
 import { loadInitialData } from "./manager";
 
 const now = "2026-01-01T00:00:00.000Z";

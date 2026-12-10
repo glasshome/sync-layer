@@ -1,6 +1,7 @@
 /** Reactive derived entity indices. Each index is grouped once per registry change and shared by
  * every tracked reader (see `core/shared.ts`); treat the returned records as read-only. */
 
+import { KIND_ALIASES } from "@glasshome/widget-contract";
 import type { Accessor } from "solid-js";
 import { deepEqual } from "../core/equal";
 import { createShared } from "../core/shared";
@@ -8,6 +9,7 @@ import { createShared } from "../core/shared";
 // package's own entry loads a second copy of the store.
 import { state } from "../core/store";
 import { extractDomain } from "../core/types";
+import { homeAssistantAdapter } from "../home-assistant";
 
 type EntityIdsBy = Record<string, string[]>;
 
@@ -54,10 +56,24 @@ function groupByLabel(): EntityIdsBy {
   return result;
 }
 
-/** Entity IDs grouped by domain (e.g., "light" -> ["light.living_room", ...]) */
-export const byDomain: Accessor<EntityIdsBy> = sharedIndex(() =>
-  groupBy(Object.keys(state.entities), (id) => extractDomain(id)),
-);
+function groupByDomainAndKind(): EntityIdsBy {
+  const result: EntityIdsBy = {};
+  const mixed = new Set<string>();
+  for (const id of Object.keys(state.entities)) {
+    const domain = extractDomain(id);
+    if (domain) (result[domain] ??= []).push(id);
+    if (!Object.hasOwn(KIND_ALIASES, domain)) continue;
+    const kind = homeAssistantAdapter.kindOf(id);
+    if (!kind || kind === domain) continue;
+    (result[kind] ??= []).push(id);
+    mixed.add(kind);
+  }
+  for (const kind of mixed) result[kind]?.sort();
+  return result;
+}
+
+/** Entity IDs grouped by domain; an aliased id is also listed under its kind. */
+export const byDomain: Accessor<EntityIdsBy> = sharedIndex(groupByDomainAndKind);
 
 /** Entity IDs grouped by area (via entity registry area_id) */
 export const byArea: Accessor<EntityIdsBy> = sharedIndex(() =>
@@ -74,6 +90,3 @@ export const byFloor: Accessor<EntityIdsBy> = sharedIndex(groupByFloor);
 
 /** Entity IDs grouped by label */
 export const byLabel: Accessor<EntityIdsBy> = sharedIndex(groupByLabel);
-
-/** All entity IDs currently in the store */
-export const allEntityIds: Accessor<string[]> = () => Object.keys(state.entities);
