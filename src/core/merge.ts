@@ -3,7 +3,7 @@
  * reader is notified only for what changed, and a complete reload removes what is gone.
  */
 
-import { snapshot } from "solid-js";
+import { flush, snapshot } from "solid-js";
 import { deepEqual } from "./equal";
 import { type GlassHomeState, setState, state } from "./store";
 import type { EntityId, HassEntity } from "./types";
@@ -121,6 +121,8 @@ export function mergeRow<K extends Slice>(slice: K, id: string, row: Row<K> | nu
 
 /** The stored row of a slice, as a plain value, for building the next one from. */
 export function storedRow<K extends Slice>(slice: K, id: string): Row<K> | undefined {
+  // A write lags until flush; the next row is built from what was last written.
+  flush();
   return (snapshot(state[slice]) as Record<string, Row<K>>)[id];
 }
 
