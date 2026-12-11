@@ -152,6 +152,7 @@ describe("history carries attributes only for the domains that draw them", () =>
     await trackEntityHistory(CLIMATE, { startTime: START });
     const climate = entity(CLIMATE, "heat", START_S + 1);
     appendMovedHistory([entity(SENSOR, "5", START_S + 1), climate]);
+    flush();
     expect(snapshot(state.history[SENSOR])?.entityHistory.at(-1)).toEqual({
       s: "5",
       a: {},
