@@ -1,5 +1,5 @@
 import { deepEqual } from "../core/equal";
-import { mergeRow, storedRow } from "../core/merge";
+import { updateRow } from "../core/merge";
 import { privilegedConn } from "../core/privileged-conn";
 import type { EntityId, WatchError } from "../core/types";
 import { watchError } from "../core/watch-error";
@@ -101,14 +101,15 @@ export function writeForecast(
   forecast: WeatherForecast[] | null,
   error: WatchError | null,
 ) {
-  const held = storedRow("forecasts", entityId);
-  const changed = forecast !== null && !deepEqual(held?.forecasts[type], forecast);
-  mergeRow("forecasts", entityId, {
-    entityId,
-    forecasts: { ...held?.forecasts, ...(forecast ? { [type]: forecast } : {}) },
-    loading: { ...held?.loading, [type]: false },
-    errors: { ...held?.errors, [type]: error },
-    lastFetched: { ...held?.lastFetched, ...(changed ? { [type]: Date.now() } : {}) },
+  updateRow("forecasts", entityId, (held) => {
+    const changed = forecast !== null && !deepEqual(held?.forecasts[type], forecast);
+    return {
+      entityId,
+      forecasts: { ...held?.forecasts, ...(forecast ? { [type]: forecast } : {}) },
+      loading: { ...held?.loading, [type]: false },
+      errors: { ...held?.errors, [type]: error },
+      lastFetched: { ...held?.lastFetched, ...(changed ? { [type]: Date.now() } : {}) },
+    };
   });
 }
 
