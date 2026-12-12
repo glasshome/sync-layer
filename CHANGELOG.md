@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1](https://github.com/glasshome/sync-layer/compare/v1.0.0...v1.0.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **sync-layer:** a row is built from the stored one inside its own write; solid 2.0.5 ([7f3ecb9](https://github.com/glasshome/sync-layer/commit/7f3ecb9a1d692c1b6e79bc47fa05141b75bbfd89))
+* **sync-layer:** a stored row is read after the writes that came before it ([4d5d3fd](https://github.com/glasshome/sync-layer/commit/4d5d3fd9453f6bf08f9d0170aa5e20f01f43eb70))
+
 ## [1.0.0](https://github.com/glasshome/sync-layer/compare/v1.0.0-rc.1...v1.0.0) (2026-12-10)
 
 
