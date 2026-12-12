@@ -1,4 +1,4 @@
-import { mergeRow, storedRow } from "../core/merge";
+import { mergeRow, updateRow } from "../core/merge";
 import { privilegedConn } from "../core/privileged-conn";
 import type { EntityId } from "../core/types";
 import { watchError } from "../core/watch-error";
@@ -167,15 +167,16 @@ async function runReconcile(entityId: EntityId): Promise<void> {
   const win = windowFor(list);
   if (current?.unsub && current.start === win.start && current.end === win.end) return;
 
-  const held = storedRow("calendars", entityId);
-  const loaded = held !== undefined && !held.loading && held.error === null;
-  mergeRow("calendars", entityId, {
-    entityId,
-    events: held?.events ?? [],
-    loading: !loaded,
-    error: null,
-    start: win.start,
-    end: win.end,
+  updateRow("calendars", entityId, (held) => {
+    const loaded = held !== undefined && !held.loading && held.error === null;
+    return {
+      entityId,
+      events: held?.events ?? [],
+      loading: !loaded,
+      error: null,
+      start: win.start,
+      end: win.end,
+    };
   });
 
   const old = current?.unsub ?? null;
@@ -217,8 +218,7 @@ async function release(entityId: EntityId, current: ActiveSub | undefined): Prom
 }
 
 function amend(entityId: EntityId, change: Partial<CalendarEventsData>): void {
-  const held = storedRow("calendars", entityId);
-  if (held) mergeRow("calendars", entityId, { ...held, ...change });
+  updateRow("calendars", entityId, (held) => held && { ...held, ...change });
 }
 
 /** One timer for the whole module: at local midnight the day-quantized

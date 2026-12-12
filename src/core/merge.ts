@@ -5,7 +5,7 @@
 
 import { snapshot } from "solid-js";
 import { deepEqual } from "./equal";
-import { type GlassHomeState, setState, state } from "./store";
+import { type GlassHomeState, setState } from "./store";
 import type { EntityId, HassEntity } from "./types";
 
 type Rows = Record<string, unknown>;
@@ -119,9 +119,19 @@ export function mergeRow<K extends Slice>(slice: K, id: string, row: Row<K> | nu
   });
 }
 
-/** The stored row of a slice, as a plain value, for building the next one from. */
-export function storedRow<K extends Slice>(slice: K, id: string): Row<K> | undefined {
-  return (snapshot(state[slice]) as Record<string, Row<K>>)[id];
+/** One row built from the stored one as the writes before it left it; `undefined` keeps it, `null` removes it. */
+export function updateRow<K extends Slice>(
+  slice: K,
+  id: string,
+  build: (held: Row<K> | undefined) => Row<K> | null | undefined,
+): void {
+  setState((draft) => {
+    const map = draft[slice] as Rows;
+    const row = build(Object.hasOwn(map, id) ? (snapshot(map[id]) as Row<K>) : undefined);
+    if (row === undefined) return;
+    if (row === null) delete map[id];
+    else writeFields(map, id, row);
+  });
 }
 
 export function mergeConfig(config: NonNullable<GlassHomeState["config"]>): void {
