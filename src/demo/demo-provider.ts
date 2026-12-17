@@ -18,6 +18,7 @@ import { bulkAppendHistoryPoints, type HistoryPoint } from "../history/points";
 import { generateHouse, type GeneratedHouse } from "./house/generate";
 import { HOUSE } from "./house/house";
 import { KINDS } from "./kinds";
+import { POSES } from "./kinds/poses";
 import type { Projection, ServiceCall } from "./kinds/types";
 import { appendCapped, appendLog, clearLog, type LoggedCall, pruneLog, readLog } from "./sim/log";
 import { createDemoModel, type DemoModel, type HoldUntil } from "./sim/model";
@@ -31,6 +32,8 @@ export interface DemoHouseOptions {
   clock: DemoClockOption;
   search?: string;
   time?: Clock;
+  /** Devices at rest in a named state, by primary entity id; needs a pinned clock. */
+  poses?: Readonly<Record<string, string>>;
 }
 
 export type { LoggedCall };
@@ -201,6 +204,7 @@ export function parseDemoOverrides(
 
 function resolveClock(opts: DemoHouseOptions, time: Clock): ResolvedClock {
   const clock = opts.clock;
+  if (clock === "live" && opts.poses) throw new Error("demo: poses need a pinned clock");
   if (clock !== "live") {
     const startMs = Date.parse(clock.pinned);
     if (Number.isNaN(startMs)) throw new Error(`invalid demo pinned time: ${clock.pinned}`);
@@ -250,6 +254,7 @@ function buildModel(
     startMs,
     world,
     lazyTicks,
+    poses: POSES,
     driver: () => createDriver(HOUSE, generated, world),
   });
 }
@@ -391,6 +396,7 @@ export async function loadDemoHouse(opts: DemoHouseOptions): Promise<void> {
 
   const log = clock.persist ? readLog(demoStorage(), HOUSE.version, clock.startMs) : [];
   const model = replayedModel(generated, world, log, clock.startMs);
+  for (const [entityId, word] of Object.entries(opts.poses ?? {})) model.pose(entityId, word);
 
   const publishMs = new Map<string, number>();
   for (const entityId of generated.entityIds) {

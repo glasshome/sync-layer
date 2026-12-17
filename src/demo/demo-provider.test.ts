@@ -481,3 +481,56 @@ describe("demo house provider", () => {
     }
   });
 });
+
+describe("posed demo home", () => {
+  const NIGHT = "2026-06-21T23:00:00Z";
+  afterEach(unloadDemoData);
+
+  test("a posed home shows its poses on first read", async () => {
+    await loadDemoHouse({
+      clock: { pinned: NIGHT, seed: 1 },
+      poses: { "cover.living_room_blinds": "open", "light.garage_ceiling": "on" },
+    });
+    flush();
+    expect(state.entities["cover.living_room_blinds"]?.state).toBe("open");
+    expect(state.entities["cover.living_room_blinds"]?.attributes.current_position).toBe(100);
+    expect(state.entities["light.garage_ceiling"]?.state).toBe("on");
+  });
+
+  test("an unknown word throws with the words it takes", async () => {
+    await expect(
+      loadDemoHouse({ clock: { pinned: NIGHT, seed: 1 }, poses: { "cover.garage_door": "ajar" } }),
+    ).rejects.toThrow('demo: cover.garage_door cannot rest in "ajar"; it takes: open, closed');
+  });
+
+  test("an entity that is no device's own, or takes no states, throws", async () => {
+    const clock = { pinned: NIGHT, seed: 1 };
+    await expect(loadDemoHouse({ clock, poses: { "light.nowhere": "on" } })).rejects.toThrow(
+      "demo: no device has light.nowhere",
+    );
+    await expect(
+      loadDemoHouse({ clock, poses: { "sensor.kitchen_kettle_power": "on" } }),
+    ).rejects.toThrow("demo: sensor.kitchen_kettle_power takes no states");
+  });
+
+  test("posing a plug on moves its power, not the room's motion", async () => {
+    const clock = { pinned: NIGHT, seed: 1 };
+    await loadDemoHouse({ clock });
+    flush();
+    const motion = state.entities["binary_sensor.kitchen_motion"]?.state;
+    expect(state.entities["switch.kitchen_kettle"]?.state).toBe("off");
+    unloadDemoData();
+
+    await loadDemoHouse({ clock, poses: { "switch.kitchen_kettle": "on" } });
+    flush();
+    expect(state.entities["switch.kitchen_kettle"]?.state).toBe("on");
+    expect(Number(state.entities["sensor.kitchen_kettle_power"]?.state)).toBeGreaterThan(0);
+    expect(state.entities["binary_sensor.kitchen_motion"]?.state).toBe(motion);
+  });
+
+  test("poses need a pinned clock", async () => {
+    await expect(
+      loadDemoHouse({ clock: "live", search: "", poses: { "light.garage_ceiling": "on" } }),
+    ).rejects.toThrow("demo: poses need a pinned clock");
+  });
+});
