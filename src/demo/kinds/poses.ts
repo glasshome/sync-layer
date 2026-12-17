@@ -36,6 +36,9 @@ function byCall(calls: Calls, settle: (state: unknown) => unknown = (s) => s): P
 
 const ON_OFF: Calls = () => ({ on: { service: "turn_on" }, off: { service: "turn_off" } });
 
+// The energy simulation, not the switch, decides whether these appliances run.
+const SWITCH_ON_OFF: Calls = (device) => (device.params.legacyPowerId ? {} : ON_OFF(device));
+
 const modesOf = (device: DeviceSpec, fallback: readonly string[]): readonly string[] => {
   const modes = device.params.modes;
   return Array.isArray(modes) ? modes.filter((m): m is string => typeof m === "string") : fallback;
@@ -63,7 +66,7 @@ export const POSES: Partial<Record<KindName, Pose>> = {
     arrived,
   ),
   light: byCall(ON_OFF),
-  switch: byCall(ON_OFF),
+  switch: byCall(SWITCH_ON_OFF),
   fan: byCall(ON_OFF),
   lock: byCall(() => ({ locked: { service: "lock" }, unlocked: { service: "unlock" } })),
   climate: byCall(modeCalls("set_hvac_mode", "hvac_mode", ["off", "heat", "cool", "auto"])),

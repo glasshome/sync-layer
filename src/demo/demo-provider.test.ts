@@ -1,4 +1,5 @@
 import { createManualClock } from "@glasshome/widget-contract/clock";
+import { DEMO_HOME_STATES } from "@glasshome/widget-contract/demo-home";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { flush } from "solid-js";
 import { state } from "../core/store";
@@ -526,6 +527,28 @@ describe("posed demo home", () => {
     expect(state.entities["switch.kitchen_kettle"]?.state).toBe("on");
     expect(Number(state.entities["sensor.kitchen_kettle_power"]?.state)).toBeGreaterThan(0);
     expect(state.entities["binary_sensor.kitchen_motion"]?.state).toBe(motion);
+  });
+
+  test("every frozen state reads back as its word, morning, noon and night", async () => {
+    const depth = Math.max(...Object.values(DEMO_HOME_STATES).map((words) => words.length));
+    const misread: string[] = [];
+    for (const pinned of ["2026-06-21T07:00:00Z", "2026-06-21T12:00:00Z", NIGHT]) {
+      for (let k = 0; k < depth; k++) {
+        const poses: Record<string, string> = {};
+        for (const [id, words] of Object.entries(DEMO_HOME_STATES)) {
+          const word = words[k];
+          if (word !== undefined) poses[id] = word;
+        }
+        await loadDemoHouse({ clock: { pinned, seed: 1 }, poses });
+        flush();
+        for (const [id, word] of Object.entries(poses)) {
+          const read = state.entities[id]?.state;
+          if (read !== word) misread.push(`${pinned} ${id}: ${word} read ${read}`);
+        }
+        unloadDemoData();
+      }
+    }
+    expect(misread).toEqual([]);
   });
 
   test("poses need a pinned clock", async () => {
