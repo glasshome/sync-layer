@@ -483,6 +483,25 @@ describe("demo house provider", () => {
   });
 });
 
+function nthWords(k: number): Record<string, string> {
+  const poses: Record<string, string> = {};
+  for (const [id, words] of Object.entries(DEMO_HOME_STATES)) {
+    const word = words[k];
+    if (word !== undefined) poses[id] = word;
+  }
+  return poses;
+}
+
+async function misreadPoses(pinned: string, poses: Record<string, string>): Promise<string[]> {
+  await loadDemoHouse({ clock: { pinned, seed: 1 }, poses });
+  flush();
+  const misread = Object.entries(poses)
+    .filter(([id, word]) => state.entities[id]?.state !== word)
+    .map(([id, word]) => `${pinned} ${id}: ${word} read ${state.entities[id]?.state}`);
+  unloadDemoData();
+  return misread;
+}
+
 describe("posed demo home", () => {
   const NIGHT = "2026-06-21T23:00:00Z";
   afterEach(unloadDemoData);
@@ -533,20 +552,7 @@ describe("posed demo home", () => {
     const depth = Math.max(...Object.values(DEMO_HOME_STATES).map((words) => words.length));
     const misread: string[] = [];
     for (const pinned of ["2026-06-21T07:00:00Z", "2026-06-21T12:00:00Z", NIGHT]) {
-      for (let k = 0; k < depth; k++) {
-        const poses: Record<string, string> = {};
-        for (const [id, words] of Object.entries(DEMO_HOME_STATES)) {
-          const word = words[k];
-          if (word !== undefined) poses[id] = word;
-        }
-        await loadDemoHouse({ clock: { pinned, seed: 1 }, poses });
-        flush();
-        for (const [id, word] of Object.entries(poses)) {
-          const read = state.entities[id]?.state;
-          if (read !== word) misread.push(`${pinned} ${id}: ${word} read ${read}`);
-        }
-        unloadDemoData();
-      }
+      for (let k = 0; k < depth; k++) misread.push(...(await misreadPoses(pinned, nthWords(k))));
     }
     expect(misread).toEqual([]);
   });
