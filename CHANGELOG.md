@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.1.0](https://github.com/glasshome/sync-layer/compare/v1.0.1...v1.1.0) (2026-12-19)
+
+
+### Features
+
+* **demo:** devices rest in a named state in a pinned home ([6a66449](https://github.com/glasshome/sync-layer/commit/6a664493d362b711d9b4dde255d5eb8f7f408a56))
+* **demo:** devices rest in a named state in a pinned home ([825cef8](https://github.com/glasshome/sync-layer/commit/825cef8ca3539a71533a32412891ec7791c67808))
+
+
+### Bug Fixes
+
+* **demo:** appliances the energy simulation runs take no example state ([3c9810c](https://github.com/glasshome/sync-layer/commit/3c9810c58395528cdb012dbd305bd08f1dee4d44))
+* **deps:** pin widget-contract 1.1.0, which carries ExampleSetup ([6645c9d](https://github.com/glasshome/sync-layer/commit/6645c9dce1b2147efb8d21a2699d61662c0ff8b2))
+
 ## [1.0.1](https://github.com/glasshome/sync-layer/compare/v1.0.0...v1.0.1) (2026-12-12)
 
 
