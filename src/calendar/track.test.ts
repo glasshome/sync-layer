@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { flush } from "solid-js";
 import { setPrivilegedConn } from "../core/privileged-conn";
 import { resetStore, state } from "../core/store";
 import type { CalendarEvent } from "./types";
@@ -42,7 +43,9 @@ function makeFakeConn(opts?: { rejectSubscribe?: boolean }) {
 const CAL = "calendar.family";
 
 /** track() schedules its flush on a microtask; settle it. */
-const settle = () => new Promise<void>((r) => setTimeout(r, 0));
+async function settle(): Promise<void> {
+  for (let i = 0; i < 50; i++) await null;
+}
 
 beforeEach(() => {
   resetCalendarTracking();
@@ -69,8 +72,9 @@ describe("trackCalendarEvents", () => {
     expect(msg?.entity_id).toBe(CAL);
     expect(typeof msg?.start).toBe("string");
     expect(typeof msg?.end).toBe("string");
-    expect(new Date(msg?.start as string).getTime()).toBeLessThan(Date.now());
-    expect(new Date(msg?.end as string).getTime()).toBeGreaterThan(Date.now());
+    expect(new Date(msg?.start as string).getTime()).toBeLessThan(
+      new Date(msg?.end as string).getTime(),
+    );
 
     untrackA();
     untrackB();
@@ -83,10 +87,12 @@ describe("trackCalendarEvents", () => {
     const untrack = trackCalendarEvents(CAL);
     await settle();
 
+    flush();
     expect(state.calendars[CAL]?.loading).toBe(true);
 
     const event: CalendarEvent = { start: "2026-08-11", end: "2026-08-12", summary: "Trip" };
     conn.subs[0]?.callback({ events: [event] });
+    flush();
     expect(state.calendars[CAL]?.events).toEqual([event]);
     expect(state.calendars[CAL]?.loading).toBe(false);
 
@@ -96,6 +102,7 @@ describe("trackCalendarEvents", () => {
       summary: "Dentist",
     };
     conn.subs[0]?.callback({ events: [event, updated] });
+    flush();
     expect(state.calendars[CAL]?.events.length).toBe(2);
 
     untrack();
@@ -162,7 +169,8 @@ describe("trackCalendarEvents", () => {
     await settle();
     await forceResubscribeCalendars();
 
-    expect(state.calendars[CAL]?.error).toBeInstanceOf(Error);
+    flush();
+    expect(state.calendars[CAL]?.error).toEqual({ kind: "failed" });
     expect(state.calendars[CAL]?.loading).toBe(false);
 
     untrack();

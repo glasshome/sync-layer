@@ -15,27 +15,13 @@ import { extractDomain } from "../core/types";
 // DOMAIN CONSTANTS
 // ============================================
 
-export const DOMAINS_USE_LAST_UPDATED = ["climate", "humidifier", "water_heater"] as const;
-
-export const NEED_ATTRIBUTE_DOMAINS = [
+const NEED_ATTRIBUTE_DOMAINS = [
   "climate",
   "humidifier",
   "input_datetime",
   "water_heater",
   "person",
   "device_tracker",
-] as const;
-
-export const LINE_ATTRIBUTES_TO_KEEP = [
-  "temperature",
-  "current_temperature",
-  "target_temp_low",
-  "target_temp_high",
-  "hvac_action",
-  "humidity",
-  "mode",
-  "action",
-  "current_humidity",
 ] as const;
 
 // ============================================

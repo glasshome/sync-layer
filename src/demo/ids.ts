@@ -25,6 +25,7 @@ export const DEMO_ENTITY_IDS = [
   "binary_sensor.utility_leak",
   "binary_sensor.window_bedroom",
   "button.restart_home_assistant",
+  "button.test_doorbell_chime",
   "button.update_firmware",
   "camera.front_door_camera",
   "climate.bedroom_ac",

@@ -52,14 +52,6 @@ export interface CameraStreamData {
   lastFetched: number | null;
 }
 
-/**
- * Camera stream data for multiple entities
- */
-export interface CameraStreams {
-  /** Entity ID -> Stream data */
-  [entityId: EntityId]: CameraStreamData;
-}
-
 // ============================================
 // STREAM QUERY OPTIONS
 // ============================================
@@ -86,20 +78,4 @@ export interface EntityStreamQueryOptions {
   autoRefresh?: boolean;
   /** Stream refresh interval in milliseconds (default: 5 minutes) */
   refreshInterval?: number;
-}
-
-// ============================================
-// STREAM RESULT TYPES
-// ============================================
-
-/**
- * Stream query result
- */
-export interface StreamResult {
-  /** Stream data */
-  data: CameraStreamData | null;
-  /** Loading state */
-  loading: boolean;
-  /** Error if any */
-  error: Error | null;
 }

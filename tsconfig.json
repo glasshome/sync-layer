@@ -1,12 +1,10 @@
 {
   "compilerOptions": {
     "types": ["bun"],
-    "lib": ["ESNext", "DOM"],
+    "lib": ["ES2024", "ES2025.Collection", "DOM"],
     "target": "ESNext",
     "module": "Preserve",
     "moduleDetection": "force",
-    "jsx": "preserve",
-    "jsxImportSource": "solid-js",
     "allowJs": true,
 
     "moduleResolution": "bundler",
@@ -25,5 +23,6 @@
     "noPropertyAccessFromIndexSignature": false
   },
 
-  "include": ["src/**/*"]
+  "include": ["**/*"],
+  "exclude": ["node_modules", "dist"]
 }

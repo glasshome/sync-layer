@@ -1,4 +1,7 @@
-import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from "bun:test";
+import { createManualClock } from "@glasshome/widget-contract/clock";
+import { DEMO_HOME_STATES } from "@glasshome/widget-contract/demo-home";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { flush } from "solid-js";
 import { state } from "../core/store";
 import { extractDomain } from "../core/types";
 import {
@@ -11,7 +14,10 @@ import {
   resetDemo,
   unloadDemoData,
 } from "./demo-provider";
+import { KINDS } from "./kinds";
 import { localTime } from "./world/local-time";
+
+const NOW = Date.parse("2026-06-21T12:00:00Z");
 
 function memoryLocalStorage(): Storage {
   const m = new Map<string, string>();
@@ -27,11 +33,16 @@ function memoryLocalStorage(): Storage {
   };
 }
 
-// Every service an official widget sends must change demo state, or its optimistic UI snaps back.
-interface ServiceCase {
-  entityId: string;
+interface ServiceCall {
   service: string;
   data?: Record<string, unknown>;
+}
+
+// Every service an official widget sends must change demo state, or its optimistic UI snaps back.
+interface ServiceCase extends ServiceCall {
+  entityId: string;
+  /** Calls on the same entity that set the state the case starts from, in a fresh house. */
+  given?: ServiceCall[];
   /** Sim time to run after the call, for devices that travel. */
   settleMs?: number;
   expected: (e: (typeof state.entities)[string]) => void;
@@ -51,6 +62,7 @@ const CASES: ServiceCase[] = [
   {
     entityId: "switch.coffee_machine",
     service: "toggle",
+    given: [{ service: "turn_off" }],
     expected: (e) => expect(e.state).toBe("on"),
   },
   {
@@ -58,6 +70,12 @@ const CASES: ServiceCase[] = [
     service: "turn_on",
     data: { brightness_pct: 40 },
     expected: (e) => expect(e.attributes.brightness).toBe(102),
+  },
+  {
+    entityId: "light.living_room_main",
+    service: "turn_on",
+    data: { brightness_pct: 0 },
+    expected: (e) => expect(e.state).toBe("off"),
   },
   {
     entityId: "light.living_room_main",
@@ -112,6 +130,7 @@ const CASES: ServiceCase[] = [
   {
     entityId: "cover.living_room_blinds",
     service: "toggle",
+    given: [{ service: "open_cover" }],
     settleMs: 10_000,
     expected: (e) => expect(e.state).toBe("closed"),
   },
@@ -192,6 +211,7 @@ const CASES: ServiceCase[] = [
   {
     entityId: "fan.bedroom_ceiling",
     service: "toggle",
+    given: [{ service: "set_percentage", data: { percentage: 0 } }],
     expected: (e) => expect(e.state).toBe("on"),
   },
   {
@@ -242,6 +262,7 @@ const CASES: ServiceCase[] = [
   {
     entityId: "media_player.living_room_speaker",
     service: "media_play_pause",
+    given: [{ service: "media_play" }],
     expected: (e) => expect(e.state).toBe("paused"),
   },
   {
@@ -252,6 +273,7 @@ const CASES: ServiceCase[] = [
   {
     entityId: "media_player.living_room_speaker",
     service: "media_previous_track",
+    given: [{ service: "media_next_track" }],
     expected: (e) => expect(e.attributes.media_title).toBe("Lo-fi Beats"),
   },
   {
@@ -263,20 +285,20 @@ const CASES: ServiceCase[] = [
 ];
 
 describe("applyDemoServiceCall covers every widget service", () => {
-  beforeAll(async () => {
+  beforeEach(async () => {
     await loadDemoHouse({ clock: { pinned: "2026-06-21T18:00:00Z", seed: 1 } });
   });
-  afterAll(() => {
-    unloadDemoData();
-  });
+  afterEach(unloadDemoData);
 
   for (const c of CASES) {
     test(`${extractDomain(c.entityId)}.${c.service}`, () => {
-      applyDemoServiceCall(extractDomain(c.entityId), c.service, c.data ?? {}, {
-        entity_id: c.entityId,
-      });
-      const model = demoModel();
-      if (c.settleMs && model) advanceDemoTo(model.nowMs + c.settleMs);
+      const domain = extractDomain(c.entityId);
+      for (const call of [...(c.given ?? []), c]) {
+        applyDemoServiceCall(domain, call.service, call.data ?? {}, { entity_id: c.entityId });
+        const model = demoModel();
+        if (c.settleMs && model) advanceDemoTo(model.nowMs + c.settleMs);
+      }
+      flush();
       const entity = state.entities[c.entityId];
       expect(entity).toBeDefined();
       if (entity) c.expected(entity);
@@ -299,10 +321,9 @@ describe("demo house provider", () => {
   });
 
   test("pinned mode starts no ticker", async () => {
-    await loadDemoHouse({ clock: { pinned: "2026-06-21T12:00:00Z", seed: 1 } });
-    const before = JSON.stringify(state.entities);
-    await new Promise((r) => setTimeout(r, 1200));
-    expect(JSON.stringify(state.entities)).toBe(before);
+    const time = createManualClock(NOW);
+    await loadDemoHouse({ clock: { pinned: "2026-06-21T12:00:00Z", seed: 1 }, time });
+    expect(time.pending()).toBe(0);
     unloadDemoData();
   });
 
@@ -323,12 +344,28 @@ describe("demo house provider", () => {
   test("a huge sim gap resettles fast", async () => {
     await loadDemoHouse({ clock: { pinned: "2026-06-21T12:00:00Z", seed: 1 } });
     const target = Date.parse("2027-06-21T12:00:00Z");
-    const start = performance.now();
     advanceDemoTo(target);
-    expect(performance.now() - start).toBeLessThan(200);
     expect(demoModel()?.nowMs).toBe(target);
     advanceDemoTo(Number.POSITIVE_INFINITY);
     expect(demoModel()?.nowMs).toBe(target);
+  });
+
+  test("resettling costs the same however far the gap", async () => {
+    const spies = Object.values(KINDS).map((k) => spyOn(k, "apply"));
+    const applies = async (target: string) => {
+      await loadDemoHouse({ clock: { pinned: "2026-06-21T12:00:00Z", seed: 1 } });
+      for (const sp of spies) sp.mockClear();
+      advanceDemoTo(Date.parse(target));
+      return spies.reduce((n, sp) => n + sp.mock.calls.length, 0);
+    };
+    try {
+      const sixMonths = await applies("2026-12-21T12:00:00Z");
+      const year = await applies("2027-06-21T12:00:00Z");
+      expect(sixMonths).toBeGreaterThan(0);
+      expect(year / sixMonths).toBeLessThanOrEqual(1.1);
+    } finally {
+      for (const sp of spies) sp.mockRestore();
+    }
   });
 
   test("a call no target of which is mocked is not logged", async () => {
@@ -345,15 +382,16 @@ describe("demo house provider", () => {
     expect(demoCallLog().length).toBe(1);
   });
 
-  test("the in-memory log keeps the 500 newest calls", async () => {
+  test("the in-memory log records every applied call", async () => {
     await loadDemoHouse({ clock: { pinned: "2026-06-21T12:00:00Z", seed: 1 } });
-    for (let i = 0; i < 505; i++)
+    for (let i = 0; i < 3; i++)
       applyDemoServiceCall("switch", "toggle", {}, { entity_id: "switch.coffee_machine" });
-    expect(demoCallLog().length).toBe(500);
+    expect(demoCallLog().length).toBe(3);
   });
 
   test("an invalid pinned time rejects without touching the running session", async () => {
-    await loadDemoHouse({ clock: "live", search: "" });
+    const time = createManualClock(NOW);
+    await loadDemoHouse({ clock: "live", search: "", time });
     const model = demoModel();
     const before = model?.nowMs;
 
@@ -361,20 +399,21 @@ describe("demo house provider", () => {
 
     expect(demoModel()).toBe(model);
     expect(Object.keys(state.entities).length).toBeGreaterThan(0);
-    await new Promise((r) => setTimeout(r, 1300));
+    await time.advance(1000);
     expect(demoModel()?.nowMs ?? 0).toBeGreaterThan(before ?? 0);
   });
 
   test("live mode moves a cover over wall time", async () => {
     // demo-speed=20 compresses the cover's 8 s travel into one ticker interval, no real wait needed.
-    await loadDemoHouse({ clock: "live", search: "?demo-speed=20" });
+    const time = createManualClock(NOW);
+    await loadDemoHouse({ clock: "live", search: "?demo-speed=20", time });
     applyDemoServiceCall("cover", "close_cover", {}, { entity_id: "cover.living_room_blinds" });
-    await new Promise((r) => setTimeout(r, 1300));
+    await time.advance(1000);
     expect(state.entities["cover.living_room_blinds"]?.attributes.current_position).toBe(0);
     expect(state.entities["cover.living_room_blinds"]?.state).toBe("closed");
 
     applyDemoServiceCall("cover", "open_cover", {}, { entity_id: "cover.living_room_blinds" });
-    await new Promise((r) => setTimeout(r, 1300));
+    await time.advance(1000);
     const after = state.entities["cover.living_room_blinds"];
     expect(["opening", "open"]).toContain(after?.state ?? "");
     expect(
@@ -393,28 +432,28 @@ describe("demo house provider", () => {
     const tapMs = localTime(Date.parse("2026-12-14T12:00:00Z"), zone).midnightMs + 23.5 * 3_600_000;
     const targetMs = tapMs + 6.25 * 3_600_000;
     const lock = "lock.front_door_lock";
-    const wall = spyOn(Date, "now").mockReturnValue(tapMs);
+    const time = createManualClock(tapMs);
     try {
-      await loadDemoHouse({ clock: "live", search: "" });
+      await loadDemoHouse({ clock: "live", search: "", time });
       expect(state.entities[lock]?.state).toBe("locked");
       applyDemoServiceCall("lock", "unlock", {}, { entity_id: lock });
 
       advanceDemoTo(targetMs);
+      flush();
       expect(demoModel()?.nowMs).toBe(targetMs);
       expect(demoModel()?.isHeld(lock)).toBe(true);
       expect(state.entities[lock]?.state).toBe("unlocked");
       const jumped = JSON.stringify(demoModel()?.project());
 
       unloadDemoData();
-      wall.mockReturnValue(targetMs);
-      await loadDemoHouse({ clock: "live", search: "" });
+      time.setNow(targetMs);
+      await loadDemoHouse({ clock: "live", search: "", time });
       expect(JSON.stringify(demoModel()?.project())).toBe(jumped);
       expect(state.entities[lock]?.state).toBe("unlocked");
 
       advanceDemoTo(targetMs + 3_600_000);
       expect(demoModel()?.isHeld(lock)).toBe(false);
     } finally {
-      wall.mockRestore();
       if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
       else Reflect.deleteProperty(globalThis, "localStorage");
     }
@@ -427,10 +466,12 @@ describe("demo house provider", () => {
       configurable: true,
     });
     try {
-      await loadDemoHouse({ clock: "live", search: "" });
+      const time = createManualClock(NOW);
+      await loadDemoHouse({ clock: "live", search: "", time });
       applyDemoServiceCall("light", "turn_off", {}, { entity_id: "light.hallway" });
+      flush();
       unloadDemoData();
-      await loadDemoHouse({ clock: "live", search: "" });
+      await loadDemoHouse({ clock: "live", search: "", time });
       expect(state.entities["light.hallway"]?.state).toBe("off");
 
       await resetDemo();
@@ -439,5 +480,86 @@ describe("demo house provider", () => {
       if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
       else Reflect.deleteProperty(globalThis, "localStorage");
     }
+  });
+});
+
+function nthWords(k: number): Record<string, string> {
+  const poses: Record<string, string> = {};
+  for (const [id, words] of Object.entries(DEMO_HOME_STATES)) {
+    const word = words[k];
+    if (word !== undefined) poses[id] = word;
+  }
+  return poses;
+}
+
+async function misreadPoses(pinned: string, poses: Record<string, string>): Promise<string[]> {
+  await loadDemoHouse({ clock: { pinned, seed: 1 }, poses });
+  flush();
+  const misread = Object.entries(poses)
+    .filter(([id, word]) => state.entities[id]?.state !== word)
+    .map(([id, word]) => `${pinned} ${id}: ${word} read ${state.entities[id]?.state}`);
+  unloadDemoData();
+  return misread;
+}
+
+describe("posed demo home", () => {
+  const NIGHT = "2026-06-21T23:00:00Z";
+  afterEach(unloadDemoData);
+
+  test("a posed home shows its poses on first read", async () => {
+    await loadDemoHouse({
+      clock: { pinned: NIGHT, seed: 1 },
+      poses: { "cover.living_room_blinds": "open", "light.garage_ceiling": "on" },
+    });
+    flush();
+    expect(state.entities["cover.living_room_blinds"]?.state).toBe("open");
+    expect(state.entities["cover.living_room_blinds"]?.attributes.current_position).toBe(100);
+    expect(state.entities["light.garage_ceiling"]?.state).toBe("on");
+  });
+
+  test("an unknown word throws with the words it takes", async () => {
+    await expect(
+      loadDemoHouse({ clock: { pinned: NIGHT, seed: 1 }, poses: { "cover.garage_door": "ajar" } }),
+    ).rejects.toThrow('demo: cover.garage_door cannot rest in "ajar"; it takes: open, closed');
+  });
+
+  test("an entity that is no device's own, or takes no states, throws", async () => {
+    const clock = { pinned: NIGHT, seed: 1 };
+    await expect(loadDemoHouse({ clock, poses: { "light.nowhere": "on" } })).rejects.toThrow(
+      "demo: no device has light.nowhere",
+    );
+    await expect(
+      loadDemoHouse({ clock, poses: { "sensor.kitchen_kettle_power": "on" } }),
+    ).rejects.toThrow("demo: sensor.kitchen_kettle_power takes no states");
+  });
+
+  test("posing a plug on moves its power, not the room's motion", async () => {
+    const clock = { pinned: NIGHT, seed: 1 };
+    await loadDemoHouse({ clock });
+    flush();
+    const motion = state.entities["binary_sensor.kitchen_motion"]?.state;
+    expect(state.entities["switch.kitchen_kettle"]?.state).toBe("off");
+    unloadDemoData();
+
+    await loadDemoHouse({ clock, poses: { "switch.kitchen_kettle": "on" } });
+    flush();
+    expect(state.entities["switch.kitchen_kettle"]?.state).toBe("on");
+    expect(Number(state.entities["sensor.kitchen_kettle_power"]?.state)).toBeGreaterThan(0);
+    expect(state.entities["binary_sensor.kitchen_motion"]?.state).toBe(motion);
+  });
+
+  test("every frozen state reads back as its word, morning, noon and night", async () => {
+    const depth = Math.max(...Object.values(DEMO_HOME_STATES).map((words) => words.length));
+    const misread: string[] = [];
+    for (const pinned of ["2026-06-21T07:00:00Z", "2026-06-21T12:00:00Z", NIGHT]) {
+      for (let k = 0; k < depth; k++) misread.push(...(await misreadPoses(pinned, nthWords(k))));
+    }
+    expect(misread).toEqual([]);
+  });
+
+  test("poses need a pinned clock", async () => {
+    await expect(
+      loadDemoHouse({ clock: "live", search: "", poses: { "light.garage_ceiling": "on" } }),
+    ).rejects.toThrow("demo: poses need a pinned clock");
   });
 });

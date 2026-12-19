@@ -1,10 +1,19 @@
 import type { CapabilityGrant } from "@glasshome/widget-contract";
+import {
+  type Clock,
+  systemClock,
+  type TimerHandle,
+  withDeadline,
+} from "@glasshome/widget-contract/clock";
 import { type Connection, createConnection, createSocket } from "home-assistant-js-websocket";
-import { enforceServiceCall, RegistryMirror } from "./enforcement";
+import { coalesce } from "../core/coalesce";
+import { decodeDevices, decodeEntityRegistry } from "../core/wire";
+import { isCommandRequest, routeCommand } from "./command-route";
+import { enforceServiceCall, RegistryMirror, type ServiceCallShape } from "./enforcement";
 import type {
   MainToWorker,
   SocketClose,
-  WidgetServiceCall,
+  WidgetPortRequest,
   WidgetServiceResult,
   WorkerToMain,
 } from "./protocol";
@@ -14,7 +23,7 @@ import { invalidAuthReason, proxyAuth, reconnectErrorMessage } from "./proxy-aut
  * HA bridge worker. Owns the socket, which never reaches the main thread, and
  * holds no HA token: the relay authenticates upstream. The privileged channel
  * (the worker's own port) tunnels arbitrary HA traffic for the host. Widget
- * MessagePorts get exactly one verb, call_service, validated against the
+ * MessagePorts get a service call and a command, each validated against the
  * widget's granted capabilities with the worker's own registry mirror, so
  * enforcement does not trust anything computed in the widget's realm.
  */
@@ -28,6 +37,7 @@ export interface WorkerScope {
   postMessage(message: unknown): void;
   onmessage: ((ev: MessageEvent) => void) | null;
   location: { protocol: string; host: string };
+  clock?: Clock;
 }
 
 type HaWireMessage = { type: string } & Record<string, unknown>;
@@ -79,15 +89,16 @@ function buildProxyWsUrl(
 }
 
 export function runHaBridgeWorker(scope: WorkerScope): void {
+  const clock = scope.clock ?? systemClock;
   let conn: Connection | null = null;
   const widgets = new Map<string, WidgetChannel>();
   const subs = new Map<number, () => void | Promise<void>>();
 
   const registry = new RegistryMirror();
 
-  let suspendTimeout: ReturnType<typeof setTimeout> | null = null;
+  let suspendTimeout: TimerHandle | null = null;
   let resumeVisible: (() => void) | null = null;
-  let heartbeat: ReturnType<typeof setInterval> | null = null;
+  let heartbeat: TimerHandle | null = null;
 
   const post = (msg: WorkerToMain) => scope.postMessage(msg);
 
@@ -95,22 +106,16 @@ export function runHaBridgeWorker(scope: WorkerScope): void {
 
   async function loadRegistryMirror(c: Connection): Promise<void> {
     const [entityRegistry, deviceRegistry] = await Promise.all([
-      c.sendMessagePromise<
-        { entity_id: string; device_id: string | null; area_id: string | null; labels?: string[] }[]
-      >({ type: "config/entity_registry/list" }),
-      c.sendMessagePromise<{ id: string; area_id: string | null; labels?: string[] }[]>({
-        type: "config/device_registry/list",
-      }),
+      c.sendMessagePromise<unknown>({ type: "config/entity_registry/list" }),
+      c.sendMessagePromise<unknown>({ type: "config/device_registry/list" }),
     ]);
-    registry.replace(entityRegistry, deviceRegistry);
+    const entities = decodeEntityRegistry(entityRegistry);
+    const devices = decodeDevices(deviceRegistry);
+    if (entities && devices) registry.replace(Object.values(entities), Object.values(devices));
   }
 
   function watchRegistryMirror(c: Connection): void {
-    const refresh = () => {
-      loadRegistryMirror(c).catch(() => {
-        // Transient; the next registry event or reconnect retries.
-      });
-    };
+    const refresh = coalesce(() => loadRegistryMirror(c));
     const watchFailed = (err: unknown) => console.error("registry mirror watch failed:", err);
     c.subscribeEvents(refresh, "entity_registry_updated").catch(watchFailed);
     c.subscribeEvents(refresh, "device_registry_updated").catch(watchFailed);
@@ -119,13 +124,43 @@ export function runHaBridgeWorker(scope: WorkerScope): void {
 
   // ---- widget channel ----
 
+  function sendCall(call: ServiceCallShape): Promise<unknown> {
+    if (!conn) return Promise.reject(new Error("Not connected"));
+    return conn.sendMessagePromise({
+      type: "call_service",
+      domain: call.domain,
+      service: call.service,
+      service_data: call.data ?? {},
+      ...(call.target ? { target: call.target } : {}),
+    });
+  }
+
   function attachWidgetPort(widgetId: string, caps: CapabilityGrant[], port: MessagePort): void {
     widgets.get(widgetId)?.port.close();
     widgets.set(widgetId, { port, caps });
 
-    port.onmessage = async (ev: MessageEvent<WidgetServiceCall>) => {
-      const call = ev.data;
+    port.onmessage = async (ev: MessageEvent<WidgetPortRequest>) => {
       const reply = (msg: WidgetServiceResult) => port.postMessage(msg);
+      if (isCommandRequest(ev.data)) {
+        reply(
+          await routeCommand(caps, ev.data, {
+            connected: () => conn !== null,
+            send: sendCall,
+            denied: (verdict, rpc) =>
+              post({
+                k: "denial",
+                widgetId,
+                domain: rpc.kind,
+                service: rpc.command,
+                entityIds: verdict.entityIds,
+                message: verdict.message,
+              }),
+            errorText: errText,
+          }),
+        );
+        return;
+      }
+      const call = ev.data;
 
       const verdict = enforceServiceCall(caps, call, registry);
       if (!verdict.allowed) {
@@ -178,20 +213,20 @@ export function runHaBridgeWorker(scope: WorkerScope): void {
 
   function startHeartbeat(c: Connection): void {
     stopHeartbeat();
-    heartbeat = setInterval(() => {
-      const timer = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error("ping timeout")), HEARTBEAT_TIMEOUT_MS),
-      );
-      Promise.race([c.ping(), timer]).catch(() => {
+    heartbeat = clock.setInterval(() => {
+      const lost = () => {
         post({ k: "conn", state: "reconnecting", reason: "ping_timeout" });
         c.reconnect();
-      });
+      };
+      withDeadline(clock, c.ping(), HEARTBEAT_TIMEOUT_MS).then((r) => {
+        if (!r.ok) lost();
+      }, lost);
     }, HEARTBEAT_INTERVAL_MS);
   }
 
   function stopHeartbeat(): void {
     if (heartbeat !== null) {
-      clearInterval(heartbeat);
+      clock.clearInterval(heartbeat);
       heartbeat = null;
     }
   }
@@ -204,13 +239,13 @@ export function runHaBridgeWorker(scope: WorkerScope): void {
           resumeVisible = resolve;
         }),
       );
-      suspendTimeout ??= setTimeout(() => {
+      suspendTimeout ??= clock.setTimeout(() => {
         suspendTimeout = null;
         conn?.suspend();
       }, SUSPEND_DELAY_MS);
     } else {
       if (suspendTimeout !== null) {
-        clearTimeout(suspendTimeout);
+        clock.clearTimeout(suspendTimeout);
         suspendTimeout = null;
       }
       resumeVisible?.();
@@ -240,12 +275,14 @@ export function runHaBridgeWorker(scope: WorkerScope): void {
       return;
     }
 
-    conn.addEventListener("disconnected", () =>
-      post({ k: "conn", state: "disconnected", ...(lastClose ? { close: lastClose } : {}) }),
-    );
+    conn.addEventListener("disconnected", () => {
+      stopHeartbeat();
+      post({ k: "conn", state: "disconnected", ...(lastClose ? { close: lastClose } : {}) });
+    });
     conn.addEventListener("reconnect-error", (_c, err) => post(reconnectErrorMessage(err)));
     let everReady = false;
     conn.addEventListener("ready", () => {
+      startHeartbeat(conn as Connection);
       post({ k: "conn", state: "connected" });
       loadRegistryMirror(conn as Connection).catch(() => {});
       if (everReady) post({ k: "ready_after_reconnect" });

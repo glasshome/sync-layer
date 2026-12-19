@@ -1,7 +1,6 @@
 /** Central reactive state store for sync-layer using SolidJS createStore. */
 
-import type { SetStoreFunction, Store } from "solid-js/store";
-import { createStore, reconcile } from "solid-js/store";
+import { createStore, reconcile, type Store, type StoreSetter } from "solid-js";
 
 import type { CalendarEventsData } from "../calendar/types";
 import type { CameraStreamData } from "../camera/types";
@@ -30,8 +29,7 @@ import type {
 /**
  * Complete state shape for the sync-layer store
  *
- * All updates use SolidJS store's produce() for mutations
- * or reconcile() for bulk replacements.
+ * All updates go through the store's draft setter, or reconcile() for bulk replacements.
  *
  * NOTE: No EntityIndices field -- indices are derived reactively in Plan 03.
  * NOTE: No _activeSubscriptions -- managed externally.
@@ -53,6 +51,9 @@ export interface HaLink {
   ): Promise<() => void | Promise<void>>;
 }
 
+/** Why an entity's registry row is unknown: "unlisted" until the next list, "undecoded" while its row fails, "removed" while its state outlives its row. */
+type RegistryPending = "unlisted" | "undecoded" | "removed";
+
 export interface GlassHomeState {
   // ========== Connection ==========
   // The live HA link is deliberately NOT here. `state` is exported from this
@@ -63,6 +64,8 @@ export interface GlassHomeState {
   // in `./privileged-conn`, which is not exported.
   /** Current connection state */
   connectionState: ConnectionState;
+  /** True once the first full load of the home has finished; it stays true across a dropped link and resets on a fresh load. */
+  entitiesLoaded: boolean;
   /** Connection error (if any) */
   connectionError: Error | null;
   /** Home Assistant base URL */
@@ -80,6 +83,8 @@ export interface GlassHomeState {
   // ========== Registry Data ==========
   /** Entity registry entries (keyed by entity_id) */
   entityRegistry: Record<EntityId, import("@glasshome/ha-types").EntityRegistryEntry>;
+  /** Entities with no registry row whose kind no registry list settles: first seen after the last list, listed in a row that did not decode, or held after their row left. */
+  registryPending: Record<EntityId, RegistryPending>;
   /** Device registry entries (keyed by device ID) */
   devices: Record<DeviceId, DeviceRegistryEntry>;
   /** Area registry entries (keyed by area ID) */
@@ -116,9 +121,11 @@ export interface GlassHomeState {
 // INITIAL STATE
 // ============================================
 
-const initialState: GlassHomeState = {
+// A fresh object per call: the store writes into the object it was created from.
+const emptyState = (): GlassHomeState => ({
   // Connection
   connectionState: "disconnected",
+  entitiesLoaded: false,
   connectionError: null,
   hassUrl: null,
   mediaProxyBase: null,
@@ -129,6 +136,7 @@ const initialState: GlassHomeState = {
 
   // Registry
   entityRegistry: {},
+  registryPending: {},
   devices: {},
   areas: {},
   floors: {},
@@ -149,33 +157,16 @@ const initialState: GlassHomeState = {
 
   // Camera Streams
   streams: {},
-};
+});
 
 // ============================================
 // STORE SINGLETON
 // ============================================
 
 /**
- * Module-level SolidJS createStore singleton
- *
- * `state` is a read-only reactive proxy.
- * `setState` is used for mutations via produce() or direct path setting.
- *
- * @example
- * ```typescript
- * import { state, setState } from '@glasshome/sync-layer/core/store';
- *
- * // Read state (auto-tracked in SolidJS reactive contexts)
- * const entities = state.entities;
- *
- * // Mutate via produce
- * setState(produce((s) => {
- *   s.entities['light.living_room'] = newEntity;
- * }));
- *
- * // Bulk replace
- * setState("entities", reconcile(newEntities));
- * ```
+ * Module-level SolidJS createStore singleton. `state` is the read-only proxy. Package code writes
+ * Home Assistant's slices through `core/merge.ts` and its own state through `setLocalState`;
+ * `setState` stays exported for tests and the realm guest, which seed a store directly.
  */
 declare global {
   // eslint-disable-next-line no-var
@@ -191,9 +182,35 @@ if (globalThis.__GH_SYNC_LAYER_STORE__) {
 }
 globalThis.__GH_SYNC_LAYER_STORE__ = true;
 
-const storeTuple = createStore<GlassHomeState>(initialState);
+const storeTuple = createStore<GlassHomeState>(emptyState());
 export const state: Store<GlassHomeState> = storeTuple[0];
-export const setState: SetStoreFunction<GlassHomeState> = storeTuple[1];
+export const setState: StoreSetter<GlassHomeState> = storeTuple[1];
+
+/** What Home Assistant sends; only `core/merge.ts` writes these, by key and value. */
+type HaSlice =
+  | "entities"
+  | "entityRegistry"
+  | "registryPending"
+  | "devices"
+  | "areas"
+  | "floors"
+  | "labels"
+  | "config"
+  | "calendars"
+  | "forecasts";
+
+type LocalState = Omit<GlassHomeState, HaSlice>;
+
+/** Writes one key this package keeps itself; the root and Home Assistant's slices are out of reach. */
+export function setLocalState<K extends keyof LocalState>(
+  key: K,
+  next: LocalState[K] | ((draft: LocalState[K]) => void),
+): void {
+  setState((draft: LocalState) => {
+    if (typeof next === "function") next(draft[key]);
+    else draft[key] = next;
+  });
+}
 
 // ============================================
 // STORE UTILITIES
@@ -203,5 +220,5 @@ export const setState: SetStoreFunction<GlassHomeState> = storeTuple[1];
  * Reset store to initial state
  */
 export function resetStore(): void {
-  setState(reconcile(initialState));
+  setState(reconcile(emptyState()));
 }

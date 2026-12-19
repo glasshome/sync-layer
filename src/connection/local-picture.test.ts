@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { flush } from "solid-js";
 import { bulkUpdateEntities } from "../core/reducers";
 import { resetStore, state } from "../core/store";
 import type { HassEntity } from "../core/types";
@@ -29,7 +30,9 @@ function makeFakeConn() {
   return { conn: conn as unknown as SyncLayerConnection, pushes };
 }
 
-const settle = () => new Promise<void>((r) => setTimeout(r, 0));
+async function settle(): Promise<void> {
+  for (let i = 0; i < 50; i++) await null;
+}
 
 function entity(attributes: Record<string, unknown>): HassEntity {
   return {
@@ -51,13 +54,16 @@ beforeEach(() => {
 describe("get_states", () => {
   test("remote art is replaced by HA's local copy", () => {
     bulkUpdateEntities([entity({ entity_picture: REMOTE, entity_picture_local: LOCAL })]);
+    flush();
     expect(picture()).toBe(LOCAL);
   });
 
   test("art without a local copy is left alone", () => {
     bulkUpdateEntities([entity({ entity_picture: LOCAL })]);
+    flush();
     expect(picture()).toBe(LOCAL);
     bulkUpdateEntities([entity({ entity_picture: REMOTE })]);
+    flush();
     expect(picture()).toBe(REMOTE);
   });
 });
@@ -80,13 +86,21 @@ describe("subscribe_entities", () => {
 
   async function playing() {
     push({
-      a: { [ID]: { s: "playing", a: { entity_picture: REMOTE, entity_picture_local: LOCAL } } },
+      a: {
+        [ID]: {
+          s: "playing",
+          c: "ctx",
+          lc: 1_790_000_000,
+          a: { entity_picture: REMOTE, entity_picture_local: LOCAL },
+        },
+      },
     });
     await settle();
   }
 
   test("added state stores the local copy", async () => {
     await playing();
+    flush();
     expect(picture()).toBe(LOCAL);
   });
 
@@ -99,14 +113,17 @@ describe("subscribe_entities", () => {
       },
     });
     await settle();
+    flush();
     expect(picture()).toBe(nextLocal);
   });
 
   test("diff carrying only the remote URL keeps the local copy and changes nothing", async () => {
     await playing();
+    flush();
     const before = state.entities[ID]?.last_updated;
     push({ c: { [ID]: { "+": { a: { entity_picture: `${REMOTE}&t=2` }, lu: 1_800_000_000 } } } });
     await settle();
+    flush();
     expect(picture()).toBe(LOCAL);
     expect(state.entities[ID]?.last_updated).toBe(before);
   });
@@ -115,9 +132,17 @@ describe("subscribe_entities", () => {
     await playing();
     const nextLocal = `/api/media_player_proxy/${ID}?token=abc&cache=333`;
     push({
-      a: { [ID]: { s: "playing", a: { entity_picture: REMOTE, entity_picture_local: nextLocal } } },
+      a: {
+        [ID]: {
+          s: "playing",
+          c: "ctx",
+          lc: 1_790_000_000,
+          a: { entity_picture: REMOTE, entity_picture_local: nextLocal },
+        },
+      },
     });
     await settle();
+    flush();
     expect(picture()).toBe(nextLocal);
   });
 
@@ -127,6 +152,7 @@ describe("subscribe_entities", () => {
       c: { [ID]: { "+": { s: "off" }, "-": { a: ["entity_picture", "entity_picture_local"] } } },
     });
     await settle();
+    flush();
     expect(picture()).toBeUndefined();
   });
 });

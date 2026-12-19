@@ -1,4 +1,6 @@
+import { createManualClock } from "@glasshome/widget-contract/clock";
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
+import { flush } from "solid-js";
 import * as provider from "../demo-provider";
 import {
   advanceDemoTo,
@@ -6,14 +8,15 @@ import {
   loadDemoHouse,
   unloadDemoData,
 } from "../demo-provider";
+import { KINDS } from "../kinds";
+import type { DeviceSpec, SimEvent } from "../kinds/types";
 import { demoHistory } from "./history";
 
 const demoEntityHistory = (id: string, startMs: number, endMs: number) =>
   demoHistory([id], startMs, endMs)[id] ?? [];
 
 const END = Date.parse("2026-12-14T21:00:00Z");
-beforeAll(() => loadDemoHouse({ clock: { pinned: "2026-12-14T21:00:00Z", seed: 3 } }));
-afterAll(() => unloadDemoData());
+const time = createManualClock(END);
 
 function must<T>(value: T | null | undefined): T {
   if (value == null) throw new Error("expected a value");
@@ -21,6 +24,12 @@ function must<T>(value: T | null | undefined): T {
 }
 
 describe("demo history", () => {
+  beforeAll(() => {
+    time.setNow(END);
+    return loadDemoHouse({ clock: { pinned: "2026-12-14T21:00:00Z", seed: 3 }, time });
+  });
+  afterAll(unloadDemoData);
+
   test("a room light switches during the day", () => {
     const h = demoEntityHistory("light.living_room_main", END - 24 * 3_600_000, END);
     expect(new Set(h.map((p) => p.s))).toEqual(new Set(["on", "off"]));
@@ -40,13 +49,75 @@ describe("demo history", () => {
   test("history agrees with live state at the end", async () => {
     const { state } = await import("../../core/store");
     const h = demoEntityHistory("light.living_room_main", END - 3_600_000, END);
+    flush();
     expect(h.at(-1)?.s).toBe(state.entities["light.living_room_main"]?.state);
   });
-  // A loaded CI runner takes ~240ms; the bound catches a blowup, not a regression of tens of ms.
-  test("24h replay finishes in well under a second", () => {
-    const start = performance.now();
-    demoEntityHistory("light.living_room_main", END - 24 * 3_600_000, END);
-    expect(performance.now() - start).toBeLessThan(1000);
+  test("replay work scales linearly with the window", () => {
+    const real = provider.demoReplayModel;
+    const applies = Object.values(KINDS).map((k) => spyOn(k, "apply"));
+    let steps = 0;
+    let projections = 0;
+    const spy = spyOn(provider, "demoReplayModel").mockImplementation((startMs) => {
+      const model = real(startMs);
+      if (!model) return model;
+      const advance = model.advanceTo.bind(model);
+      const project = model.projectDevice.bind(model);
+      model.advanceTo = (ms, step) => {
+        steps += 1;
+        advance(ms, step);
+      };
+      model.projectDevice = (key) => {
+        projections += 1;
+        return project(key);
+      };
+      return model;
+    });
+    const measure = (hours: number) => {
+      steps = 0;
+      projections = 0;
+      for (const sp of applies) sp.mockClear();
+      demoEntityHistory("light.living_room_main", END - hours * 3_600_000, END);
+      const trackedKey = must(must(provider.demoModel()).deviceOf("light.living_room_main")).key;
+      const calls = applies.flatMap(
+        (sp) => sp.mock.calls as unknown as [unknown, SimEvent, DeviceSpec][],
+      );
+      const ticksByDevice = new Map<string, number>();
+      for (const [, event, device] of calls) {
+        if (event.type === "tick")
+          ticksByDevice.set(device.key, (ticksByDevice.get(device.key) ?? 0) + 1);
+      }
+      return {
+        steps,
+        projections,
+        applies: calls.length,
+        calls: calls.filter(([, event]) => event.type === "call").length,
+        maxTicks: Math.max(0, ...ticksByDevice.values()),
+        trackedTicks: ticksByDevice.get(trackedKey) ?? 0,
+      };
+    };
+    try {
+      const half = measure(6);
+      const full = measure(12);
+      for (const key of ["steps", "projections"] as const) {
+        expect(half[key]).toBeGreaterThan(0);
+        expect(full[key] / half[key]).toBeLessThanOrEqual(2.1);
+      }
+      const deviceCount = new Set(
+        Object.keys(must(provider.demoModel()).project()).map(
+          (id) => must(must(provider.demoModel()).deviceOf(id)).key,
+        ),
+      ).size;
+      for (const m of [half, full]) {
+        // The queried light is projected every step, so its ticks are every tick the replay ran.
+        // Ticking every device every tick is the eager ceiling; init and calls come on top.
+        expect(m.applies).toBeGreaterThan(0);
+        expect(m.applies).toBeLessThanOrEqual(deviceCount * m.trackedTicks + deviceCount + m.calls);
+        expect(m.maxTicks).toBeLessThanOrEqual(m.trackedTicks);
+      }
+    } finally {
+      spy.mockRestore();
+      for (const sp of applies) sp.mockRestore();
+    }
   });
   test("one replay serves every requested id", () => {
     const replays = spyOn(provider, "demoReplayModel");
@@ -69,7 +140,6 @@ describe("demo history: a hold from before the window", () => {
   const NIGHT_END = Date.parse("2026-12-15T03:00:00Z");
 
   beforeAll(() => {
-    unloadDemoData();
     return loadDemoHouse({ clock: { pinned: "2026-12-15T00:00:00Z", seed: 3 } }).then(() => {
       // Everyone's asleep 00:00-03:00 local, so no household transition clears the
       // "boundary" hold this domain gets, and the light stays off the whole window.
@@ -77,10 +147,7 @@ describe("demo history: a hold from before the window", () => {
       advanceDemoTo(NIGHT_END);
     });
   });
-  afterAll(() => {
-    unloadDemoData();
-    return loadDemoHouse({ clock: { pinned: "2026-12-14T21:00:00Z", seed: 3 } });
-  });
+  afterAll(unloadDemoData);
 
   test("the light shows off throughout the queried hour, no spurious on-then-snap", () => {
     const h = demoEntityHistory("light.living_room_main", NIGHT_END - 3_600_000, NIGHT_END);
@@ -91,13 +158,14 @@ describe("demo history: a hold from before the window", () => {
 
 describe("demo history: wall-clock windows", () => {
   beforeAll(() => {
-    unloadDemoData();
-    return loadDemoHouse({ clock: { pinned: "2026-06-21T21:00:00Z", seed: 1 } });
+    time.setNow(Date.parse("2026-06-21T21:00:00Z"));
+    return loadDemoHouse({ clock: { pinned: "2026-06-21T21:00:00Z", seed: 1 }, time });
   });
+  afterAll(unloadDemoData);
 
   test("fetch.ts maps a wall-clock window onto the pinned house", async () => {
     const { fetchHistory } = await import("../../history/fetch");
-    const endTime = new Date();
+    const endTime = new Date(time.now());
     const startTime = new Date(endTime.getTime() - 24 * 3_600_000);
     const result = await fetchHistory({
       startTime,
@@ -120,17 +188,18 @@ describe("demo history: wall-clock windows", () => {
     const { state } = await import("../../core/store");
     const { trackEntityHistory, untrackEntityHistory } = await import("../../history/query");
     const id = "light.living_room_main";
-    const endTime = new Date();
+    const endTime = new Date(time.now());
     await trackEntityHistory(id, { startTime: new Date(endTime.getTime() - 3_600_000), endTime });
     try {
       const fetched = state.history[id]?.entityHistory.length ?? 0;
       expect(fetched).toBeGreaterThan(0);
       const lastFetchedLu = state.history[id]?.entityHistory.at(-1)?.lu ?? Number.POSITIVE_INFINITY;
       applyDemoServiceCall("light", "toggle", {}, { entity_id: id });
+      flush();
       const points = state.history[id]?.entityHistory ?? [];
       expect(points.length).toBe(fetched + 1);
       const appended = points.at(-1)?.lu ?? 0;
-      expect(Math.abs(appended - Date.now() / 1000)).toBeLessThanOrEqual(1);
+      expect(Math.abs(appended - time.now() / 1000)).toBeLessThanOrEqual(1);
       expect(appended).toBeGreaterThanOrEqual(lastFetchedLu);
     } finally {
       untrackEntityHistory(id);
@@ -142,13 +211,13 @@ describe("demo history: wall-clock windows", () => {
     const { fetchHistory } = await import("../../history/fetch");
     const id = "light.kitchen_counter";
     applyDemoServiceCall("light", "toggle", {}, { entity_id: id });
-    const endTime = new Date();
-    await new Promise((r) => setTimeout(r, 20));
+    const endTime = new Date(time.now());
     const result = await fetchHistory({
       startTime: new Date(endTime.getTime() - 3_600_000),
       endTime,
       entityIds: [id],
     });
+    flush();
     expect(result[id]?.at(-1)?.s).toBe(state.entities[id]?.state);
   });
 });

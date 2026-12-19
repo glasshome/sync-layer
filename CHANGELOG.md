@@ -1,5 +1,258 @@
 # Changelog
 
+## [1.1.0](https://github.com/glasshome/sync-layer/compare/v1.0.1...v1.1.0) (2026-12-19)
+
+
+### Features
+
+* **demo:** devices rest in a named state in a pinned home ([6a66449](https://github.com/glasshome/sync-layer/commit/6a664493d362b711d9b4dde255d5eb8f7f408a56))
+* **demo:** devices rest in a named state in a pinned home ([825cef8](https://github.com/glasshome/sync-layer/commit/825cef8ca3539a71533a32412891ec7791c67808))
+
+
+### Bug Fixes
+
+* **demo:** appliances the energy simulation runs take no example state ([3c9810c](https://github.com/glasshome/sync-layer/commit/3c9810c58395528cdb012dbd305bd08f1dee4d44))
+* **deps:** pin widget-contract 1.1.0, which carries ExampleSetup ([6645c9d](https://github.com/glasshome/sync-layer/commit/6645c9dce1b2147efb8d21a2699d61662c0ff8b2))
+
+## [1.0.1](https://github.com/glasshome/sync-layer/compare/v1.0.0...v1.0.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **sync-layer:** a row is built from the stored one inside its own write; solid 2.0.5 ([7f3ecb9](https://github.com/glasshome/sync-layer/commit/7f3ecb9a1d692c1b6e79bc47fa05141b75bbfd89))
+* **sync-layer:** a stored row is read after the writes that came before it ([4d5d3fd](https://github.com/glasshome/sync-layer/commit/4d5d3fd9453f6bf08f9d0170aa5e20f01f43eb70))
+
+## [1.0.0](https://github.com/glasshome/sync-layer/compare/v1.0.0-rc.1...v1.0.0) (2026-12-10)
+
+
+### Bug Fixes
+
+* **deps:** pin the SDK 2 stables ([6d8d337](https://github.com/glasshome/sync-layer/commit/6d8d337872636b05b363d6a04844648f2831e593))
+* **deps:** pin the SDK 2 stables ([7da4e35](https://github.com/glasshome/sync-layer/commit/7da4e35f309d9de3a7574652fbbfd8bae3ecf409))
+
+## [1.0.0-rc.1](https://github.com/glasshome/sync-layer/compare/v0.13.1...v1.0.0-rc.1) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* dead widget hooks and the forecast cache leave sync-layer
+* raw store and SDK 1 hooks leave the widget entries
+* ./solid drops byDomain (now on ./host) and useTemperatureUnit; migrate rules C-by-kind, C-temperature-unit
+* EntityView gains on and reach, its state is null with no reading, and domain becomes kind; EntityView loses attributes, uniqueId, entityCategory, translationKey, iconSource, context, supportedFeatures, platform, isDisabled, isHidden, and RawEntityView keeps them on ./host and ./guest; DeviceView keeps id, name, manufacturer, model, swVersion and areaId; AreaView loses createdAt and modifiedAt; migrate rules C-view-fields, C-registry-fields, C-supported-features, C-entity-field-live, C-entity-field-reach, C-view-kind
+* WeatherForecast drops its index signature and types condition; useHistory with every takes an entity id; calendar and forecast errors are kinds; migrate rule C-watch-shapes
+* solid-js is no longer an optional peer dependency.
+* useForecast takes its forecast types; forecast and calendar hooks take an entity ref
+* useHistory tracks its own window while mounted; every gives buckets
+* useHassConfig types the six keys a widget receives
+* EntityView is declared once; HassEntity and extractDomain leave the root
+* names with no consumer leave the entries
+* core reads one data source the host installs; ./guest holds the realm seams; callService and the camera calls leave the root
+* demo code moves to ./demo; ./demo-ids and root isDemoMode go
+* host lifecycle moves to ./host; claimHostApi goes
+
+### Features
+
+* a camera's stream names the live transport it advertises (stream.live) ([ec52997](https://github.com/glasshome/sync-layer/commit/ec529973db1dbe05007ea6f675080096a0f3ba2a))
+* core reads one data source the host installs; ./guest holds the realm seams; callService and the camera calls leave the root ([08a1f4e](https://github.com/glasshome/sync-layer/commit/08a1f4e8d6842272e2cd926cd77a333f743f9679))
+* demo code moves to ./demo; ./demo-ids and root isDemoMode go ([616b4bb](https://github.com/glasshome/sync-layer/commit/616b4bb7a992f569f51a9fbe97c37c5f8ed92876))
+* **demo:** a doorbell chime test button joins the demo home ([eec2c47](https://github.com/glasshome/sync-layer/commit/eec2c474ce73d1e624ce1877aac0c2b5cfeaf960))
+* EntityView carries GlassHome fields; attributes move to the raw view ([35bf3d9](https://github.com/glasshome/sync-layer/commit/35bf3d936ca804802d8db81d9b3725bcbcf5e892))
+* EntityView is declared once; HassEntity and extractDomain leave the root ([a00e8a5](https://github.com/glasshome/sync-layer/commit/a00e8a58eb1d44d4fc020e48a9ede3466a87136b))
+* forecast and statistics shapes are GlassHome's ([c73c147](https://github.com/glasshome/sync-layer/commit/c73c147802ba1b2d3e9634725813e8aae6aa1e53))
+* host lifecycle moves to ./host; claimHostApi goes ([c6ec35e](https://github.com/glasshome/sync-layer/commit/c6ec35ee9c9d5a2174e8c703714952d9bc4eb5ac))
+* **host:** WIDGET_REGISTRY_KEYS names the registry fields a widget may read ([8bb478b](https://github.com/glasshome/sync-layer/commit/8bb478b77d490786e650c39208c46b8e1bed2d7f))
+* names with no consumer leave the entries ([22c4cf0](https://github.com/glasshome/sync-layer/commit/22c4cf044c19f10bf3ee7cfcd72ae8c39c88a3c0))
+* one Home Assistant adapter; commands lower after the predicate ([50750e8](https://github.com/glasshome/sync-layer/commit/50750e8c45ac8bd42051be821a2a37e1b59c9d24))
+* raw store and SDK 1 hooks leave the widget entries ([37b5c24](https://github.com/glasshome/sync-layer/commit/37b5c24f3af5cbd7fda0ca57e04c60092969c919))
+* solid-js is a required peer ([79646f2](https://github.com/glasshome/sync-layer/commit/79646f2ec65b8196357d4288036d3c1219d7a7db))
+* the store reports when the first full load has finished (entitiesLoaded, useConnection().isLoaded) ([2868f85](https://github.com/glasshome/sync-layer/commit/2868f85232f75503f5bdeebb05f32c6a87a7cd3b))
+* useEntities takes a kind or area query; byDomain leaves the widget entry ([cb6e7c7](https://github.com/glasshome/sync-layer/commit/cb6e7c79917331701fc2451e635c931f58681b20))
+* useForecast takes its forecast types; forecast and calendar hooks take an entity ref ([f64d940](https://github.com/glasshome/sync-layer/commit/f64d9401ceeb6a7c478765898b675d6bacbeb8d7))
+* useHassConfig types the six keys a widget receives ([5d2e439](https://github.com/glasshome/sync-layer/commit/5d2e4390e742cb8289b961574d4407f9f5b9c787))
+* useHistory tracks its own window while mounted; every gives buckets ([db0d206](https://github.com/glasshome/sync-layer/commit/db0d2060a49705a1fd9cef9ab2b08abbdbfe345f))
+* useHome holds connection, daylight, areas and time ([999eda1](https://github.com/glasshome/sync-layer/commit/999eda1cee859896e2f41f7bdc8920871f794959))
+
+
+### Bug Fixes
+
+* a helper or script read as a kind is on while its own state reads on ([7209c28](https://github.com/glasshome/sync-layer/commit/7209c2831dd2be447ff1eb8dd16ffaa35058f581))
+* a history reader releases only the trackers its source accepted ([d841ad9](https://github.com/glasshome/sync-layer/commit/d841ad9003fa273a32e3a58b24683c7498af7e7a))
+* a setpoint with no step of its own moves a whole degree in a Fahrenheit home; a kind with no device classes reads null ([2f88cfd](https://github.com/glasshome/sync-layer/commit/2f88cfd7a3f316bca277f88f7e26022761d76bad))
+* an area's entities register again only when its ids change ([02d22cb](https://github.com/glasshome/sync-layer/commit/02d22cb117cc5842bfece91658db9bb240b1b510))
+* **api-baseline:** follow owned re-exports, split a const's own type, resolve a module reached twice ([15ea070](https://github.com/glasshome/sync-layer/commit/15ea070add01f287d7c6273c0b85ccd200ad028c))
+* data source layers restore in any order; the demo source is in place before the house loads; demo forecast trackers count ([091774f](https://github.com/glasshome/sync-layer/commit/091774f919e38e2027926b280656037e09ef24f2))
+* **deps:** pin the SDK 2 release candidates ([5737d36](https://github.com/glasshome/sync-layer/commit/5737d36f65d072d8d5a0c6fb2c44a110b24ea32d))
+* **home:** sun registration effect returns its cleanup from a braced body ([4f44837](https://github.com/glasshome/sync-layer/commit/4f448379e05d8f6bfe1f1bd05e1e93d76d7cce02))
+* **home:** zonedTime reads the device's clock when the formatter answers nothing ([aa94d62](https://github.com/glasshome/sync-layer/commit/aa94d62b3f842f4a17f89a0af09c42ab34cc2eec))
+* honest views for entities of no kind; tilt, ranges and options follow what the entity takes ([7999243](https://github.com/glasshome/sync-layer/commit/7999243ce9ee27f94d0c2280aa920ae8af59cae0))
+* **host:** the raw entity view and the widget registry rows drop unique_id ([6963b5a](https://github.com/glasshome/sync-layer/commit/6963b5a2c095274802a160efdebc986b5324ad04))
+* **solid:** useEntity keeps taking a bare id ([fab7faa](https://github.com/glasshome/sync-layer/commit/fab7faa60aec193eef6c57c3a1bddbb4da97c91e))
+* **store:** a registry list that drops a row marks its still-held entity pending ([afa5be7](https://github.com/glasshome/sync-layer/commit/afa5be7d22b788f7de205a41310863c4ff120779))
+* **store:** an undecoded registry row that leaves the list leaves its held entity pending ([6cdda8e](https://github.com/glasshome/sync-layer/commit/6cdda8e171d5effc411c06958fb2a47821d0cdfb))
+* **store:** registryPending names entities no registry list has answered for yet ([3023410](https://github.com/glasshome/sync-layer/commit/30234104166adf3e0d232e3235d7f4704777bb8a))
+* the fence reads every word; enforcement reaches ./host; command values stay in span ([99acca1](https://github.com/glasshome/sync-layer/commit/99acca11dd03bc65e2b57a3b962041dffd56901b))
+* the minute tick runs only while a reader reads daylight ([bee0c5d](https://github.com/glasshome/sync-layer/commit/bee0c5d2bd944c03155d26988ec30e961c185e74))
+* the root entry carries types only; views and media urls move to ./guest ([0744b1b](https://github.com/glasshome/sync-layer/commit/0744b1b6bd5937317bbb65f149a9137946caf3bb))
+* useHome daylight tick follows the clock, the home's zone and partial units ([176b49b](https://github.com/glasshome/sync-layer/commit/176b49b6fcc517749594884485fbed40ee60b3ae))
+
+
+### Performance Improvements
+
+* a realm holds one view per entity; useHome builds areas only when read ([8761a91](https://github.com/glasshome/sync-layer/commit/8761a91eac5a89d29e4621337d045ec3de77c33d))
+* the kind index reads aliases only and sorts only the buckets they join ([d96bb92](https://github.com/glasshome/sync-layer/commit/d96bb9205c7ca5b6487cc819d949ece3b2d56f0d))
+
+
+### Code Refactoring
+
+* dead widget hooks and the forecast cache leave sync-layer ([afa213e](https://github.com/glasshome/sync-layer/commit/afa213ec8c235c96062e82166f608c5f8b2d10b8))
+
+## [0.13.1](https://github.com/glasshome/sync-layer/compare/v0.13.0...v0.13.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **deps:** pin widget-contract 0.10.0 ([533d2c4](https://github.com/glasshome/sync-layer/commit/533d2c404a573d3c777fca03a24784cb1fa83755))
+* **deps:** pin widget-contract 0.10.0 ([f50ad1f](https://github.com/glasshome/sync-layer/commit/f50ad1f3692d6e45c7e7656f234e88233e9e9de5))
+
+## [0.13.0](https://github.com/glasshome/sync-layer/compare/v0.12.14...v0.13.0) (2026-12-01)
+
+
+### Features
+
+* entity views carry the registry translation key ([b6338fa](https://github.com/glasshome/sync-layer/commit/b6338fa25e7b993df29770031ea43182d2f6d35e))
+
+## [0.12.14](https://github.com/glasshome/sync-layer/compare/v0.12.13...v0.12.14) (2026-11-29)
+
+
+### Bug Fixes
+
+* **history:** a tracked history is bounded and plain ([b993e3c](https://github.com/glasshome/sync-layer/commit/b993e3c07f9ad3a41f8c1eed763ef461a588c464))
+* **history:** a tracked history is bounded and plain ([0ccc62e](https://github.com/glasshome/sync-layer/commit/0ccc62e506ec8e25bbd3777a7537064a4b52a7b2))
+
+## [0.12.13](https://github.com/glasshome/sync-layer/compare/v0.12.12...v0.12.13) (2026-11-24)
+
+
+### Bug Fixes
+
+* **deps:** pin @glasshome/widget-contract 0.9.0 ([e3fcf13](https://github.com/glasshome/sync-layer/commit/e3fcf1324192e977515788c2854d3ecb5b529b38))
+* **deps:** pin @glasshome/widget-contract 0.9.0 ([3b3a8ef](https://github.com/glasshome/sync-layer/commit/3b3a8ef9d68d648ab08fda45d6e2d5286471e637))
+
+## [0.12.12](https://github.com/glasshome/sync-layer/compare/v0.12.11...v0.12.12) (2026-11-21)
+
+
+### Bug Fixes
+
+* **connection:** a new link starts with no entity subscription ([dc07230](https://github.com/glasshome/sync-layer/commit/dc07230c2b8af908e141a4f76f1d82dc3d22580c))
+* **connection:** an entity subscribe answers only for the link it was made on ([d146e15](https://github.com/glasshome/sync-layer/commit/d146e1549d36abc3b9405ec001c76f91d583d5ec))
+* **history:** a point holds the row's attributes, not a copy ([455054d](https://github.com/glasshome/sync-layer/commit/455054d4f85201b85788004cc1713f8a5d6cbe4e))
+* **sync:** a config without language, currency or version is not dropped ([6b5f112](https://github.com/glasshome/sync-layer/commit/6b5f11267939de66c545a70bc36e8ddeda4d9d57))
+* **sync:** a force_update write is a change, its last_updated reaches the store ([1d37bc4](https://github.com/glasshome/sync-layer/commit/1d37bc4472b15603d9eddf5abf4164df63e8dbb8))
+* **sync:** a reconnect delivers only real changes, every message parsed by one decoder ([8aaeaf4](https://github.com/glasshome/sync-layer/commit/8aaeaf4a4b8c02bbc4b3d4ed5bfa2f72a0705759))
+* **sync:** a reload removes only entities a running Home Assistant no longer lists ([5233d9c](https://github.com/glasshome/sync-layer/commit/5233d9c06f241acf8ac37c81ea3fc290f6d1353d))
+* **sync:** a stored value never changes in place ([6e926a5](https://github.com/glasshome/sync-layer/commit/6e926a5301aaa9cc0a2ca8027a5e05a513ec83a9))
+* **sync:** calendars and forecasts subscribe again after a reconnect ([59c5a55](https://github.com/glasshome/sync-layer/commit/59c5a5535929bad70834d1f8fa3815491beb77c6))
+* **sync:** one reading per Home Assistant shape, one door into the store ([b8b8124](https://github.com/glasshome/sync-layer/commit/b8b8124aa8607f70fa1a2ba2606fbc823b866b02))
+* **sync:** the package's own writer takes one of its own keys ([6a13f30](https://github.com/glasshome/sync-layer/commit/6a13f30e86df69370aae8abb544d8955c09c7b83))
+
+## [0.12.11](https://github.com/glasshome/sync-layer/compare/v0.12.10...v0.12.11) (2026-11-19)
+
+
+### Performance Improvements
+
+* **demo:** history replay ticks only the devices a call or projection reaches ([4d937c5](https://github.com/glasshome/sync-layer/commit/4d937c568a953f2b94537edb1500bb3147f6221e))
+
+## [0.12.10](https://github.com/glasshome/sync-layer/compare/v0.12.9...v0.12.10) (2026-11-19)
+
+
+### Bug Fixes
+
+* **deps:** pin @glasshome/widget-contract 0.8.0 ([#37](https://github.com/glasshome/sync-layer/issues/37)) ([ee8b7ce](https://github.com/glasshome/sync-layer/commit/ee8b7ce2c14109f8f4d2d37174cc8fb0c47aead8))
+
+## [0.12.9](https://github.com/glasshome/sync-layer/compare/v0.12.8...v0.12.9) (2026-11-16)
+
+
+### Performance Improvements
+
+* **entities:** readers of one area or index share one computation ([#35](https://github.com/glasshome/sync-layer/issues/35)) ([32b5312](https://github.com/glasshome/sync-layer/commit/32b5312177ef720bb19521e6c68a7d955ec47442))
+
+## [0.12.8](https://github.com/glasshome/sync-layer/compare/v0.12.7...v0.12.8) (2026-11-05)
+
+
+### Bug Fixes
+
+* **deps:** pin @glasshome/widget-contract 0.7.0 ([52e6cf2](https://github.com/glasshome/sync-layer/commit/52e6cf21efaf7a5f1a2ca3987c477a2e64f6dc79))
+* **deps:** pin @glasshome/widget-contract 0.7.0 ([a1f8e9d](https://github.com/glasshome/sync-layer/commit/a1f8e9de3dbd8822f00253c5a9d416000a3e7b7d))
+
+## [0.12.7](https://github.com/glasshome/sync-layer/compare/v0.12.6...v0.12.7) (2026-11-03)
+
+
+### Bug Fixes
+
+* **demo:** a light asked for no brightness turns off, as in Home Assistant ([e55b8e3](https://github.com/glasshome/sync-layer/commit/e55b8e33304ea05293d93b1c393a18235b123d56))
+* **demo:** a light asked for no brightness turns off, as in Home Assistant ([bb5b7ae](https://github.com/glasshome/sync-layer/commit/bb5b7aec71d7aa3e9e5f957c7af3284ee0229165))
+* **deps:** pin @glasshome/widget-contract 0.6.1 ([6e373f3](https://github.com/glasshome/sync-layer/commit/6e373f3b7abdb7a383f6b1fb02388a6d397ea970))
+
+## [0.12.6](https://github.com/glasshome/sync-layer/compare/v0.12.5...v0.12.6) (2026-10-23)
+
+
+### Bug Fixes
+
+* **deps:** pin @glasshome/widget-contract 0.6.0 ([c78c0ff](https://github.com/glasshome/sync-layer/commit/c78c0fff6974ea2ad6678d04162b9ed26cebf663))
+
+## [0.12.5](https://github.com/glasshome/sync-layer/compare/v0.12.4...v0.12.5) (2026-10-22)
+
+
+### Bug Fixes
+
+* **deps:** pin @glasshome/widget-contract 0.5.1 ([c2593c0](https://github.com/glasshome/sync-layer/commit/c2593c0348630c861bdd6a9e39b6b0177bbfbc6b))
+
+## [0.12.4](https://github.com/glasshome/sync-layer/compare/v0.12.3...v0.12.4) (2026-10-22)
+
+
+### Bug Fixes
+
+* **deps:** pin @glasshome/widget-contract 0.5.0 ([8c9472d](https://github.com/glasshome/sync-layer/commit/8c9472df1530e36a231f34ff2367173626e83692))
+
+## [0.12.3](https://github.com/glasshome/sync-layer/compare/v0.12.2...v0.12.3) (2026-10-19)
+
+
+### Bug Fixes
+
+* **worker:** ping only an open connection ([59e06f5](https://github.com/glasshome/sync-layer/commit/59e06f539b7f5a88ccc1d338ccc851cd0065718a))
+
+## [0.12.2](https://github.com/glasshome/sync-layer/compare/v0.12.1...v0.12.2) (2026-10-18)
+
+
+### Bug Fixes
+
+* **entities:** entity views for sealed widgets ([5a1e098](https://github.com/glasshome/sync-layer/commit/5a1e0983573836f2637a2f6c117b0610c8284746))
+* **entities:** views hand out nested values as store proxies, never raw store objects ([96d060d](https://github.com/glasshome/sync-layer/commit/96d060d35fd49ba4be07ace68c5153524d675883))
+
+
+### Performance Improvements
+
+* **entities:** views read each entity once and useEntities rebuilds only the view that changed ([bf46887](https://github.com/glasshome/sync-layer/commit/bf46887efaeacc9126250676f55068b6b6eb516e))
+
+## [0.12.1](https://github.com/glasshome/sync-layer/compare/v0.12.0...v0.12.1) (2026-10-14)
+
+
+### Bug Fixes
+
+* **deps:** widget-contract 0.4.1 ([ad5c5f1](https://github.com/glasshome/sync-layer/commit/ad5c5f1bfbbbf461f292fcdc3827a1940ccde104))
+
+## [0.12.0](https://github.com/glasshome/sync-layer/compare/v0.11.6...v0.12.0) (2026-10-11)
+
+
+### Features
+
+* **demo:** demo house runs on an injected clock ([347a2c8](https://github.com/glasshome/sync-layer/commit/347a2c8100bbab9bb0ccb16cc00b699d039060d8))
+
+
+### Bug Fixes
+
+* **deps:** widget-contract 0.4.0, for the clock ([9b43dc8](https://github.com/glasshome/sync-layer/commit/9b43dc8d1649e834fe4ccd90cfbf806283148e3a))
+* **worker:** heartbeat clears its ping deadline ([184afb7](https://github.com/glasshome/sync-layer/commit/184afb7ea3dbd12197ad68043217e14408143c44))
+
 ## [0.11.6](https://github.com/glasshome/sync-layer/compare/v0.11.5...v0.11.6) (2026-10-04)
 
 

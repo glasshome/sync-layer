@@ -1,16 +1,16 @@
-import { produce } from "solid-js/store";
+import { deepEqual } from "../core/equal";
+import { updateRow } from "../core/merge";
 import { privilegedConn } from "../core/privileged-conn";
-import { setState } from "../core/store";
-import type { EntityId } from "../core/types";
-import { isDemoMode } from "../demo/demo-provider";
-import { buildDemoForecast } from "./fetch";
+import type { EntityId, WatchError } from "../core/types";
+import { watchError } from "../core/watch-error";
+import { decodeForecast } from "../core/wire";
 import type { ForecastType, WeatherForecast } from "./types";
 
 /**
  * Ref-counted live forecasts, the weather analog of `calendar/track`. Each
  * tracked (entity, type) holds one `weather/subscribe_forecast`; Home Assistant
  * pushes the current forecast, then every new one. Data lands in
- * `state.forecasts`, the same place `getForecasts` writes.
+ * `state.forecasts`.
  */
 
 /** Debounce for untrack, so dashboard switches don't churn subscriptions. */
@@ -95,29 +95,22 @@ function reconcile(key: Key): Promise<void> {
   return next;
 }
 
-function write(
+export function writeForecast(
   entityId: EntityId,
   type: ForecastType,
   forecast: WeatherForecast[] | null,
-  error: Error | null,
+  error: WatchError | null,
 ) {
-  setState(
-    produce((s) => {
-      const rec = (s.forecasts[entityId] ??= {
-        entityId,
-        forecasts: {},
-        loading: {},
-        errors: {},
-        lastFetched: {},
-      });
-      if (forecast) {
-        rec.forecasts[type] = forecast;
-        rec.lastFetched[type] = Date.now();
-      }
-      rec.loading[type] = false;
-      rec.errors[type] = error;
-    }),
-  );
+  updateRow("forecasts", entityId, (held) => {
+    const changed = forecast !== null && !deepEqual(held?.forecasts[type], forecast);
+    return {
+      entityId,
+      forecasts: { ...held?.forecasts, ...(forecast ? { [type]: forecast } : {}) },
+      loading: { ...held?.loading, [type]: false },
+      errors: { ...held?.errors, [type]: error },
+      lastFetched: { ...held?.lastFetched, ...(changed ? { [type]: Date.now() } : {}) },
+    };
+  });
 }
 
 async function runReconcile(key: Key): Promise<void> {
@@ -136,24 +129,21 @@ async function runReconcile(key: Key): Promise<void> {
   }
   if (current?.unsub) return;
 
-  if (isDemoMode()) {
-    active.set(key, { unsub: () => {} });
-    write(entityId, type, buildDemoForecast(entityId, type), null);
-    return;
-  }
-
   const conn = privilegedConn();
   if (!conn) return;
 
   const entry = { unsub: null as (() => void | Promise<void>) | null };
   active.set(key, entry);
   try {
-    entry.unsub = await conn.subscribeMessage<{ forecast: WeatherForecast[] | null }>(
-      (msg) => write(entityId, type, Array.isArray(msg?.forecast) ? msg.forecast : [], null),
+    entry.unsub = await conn.subscribeMessage<unknown>(
+      (msg) => {
+        const forecast = decodeForecast(msg);
+        if (forecast) writeForecast(entityId, type, forecast, null);
+      },
       { type: "weather/subscribe_forecast", entity_id: entityId, forecast_type: type },
     );
   } catch (err) {
     active.delete(key);
-    write(entityId, type, null, err instanceof Error ? err : new Error(String(err)));
+    writeForecast(entityId, type, null, watchError(err));
   }
 }

@@ -7,19 +7,11 @@
  * @packageDocumentation
  */
 
-import type { EntityId } from "../core/types";
+import type { EntityId, WatchError } from "../core/types";
 
 // ============================================
 // HISTORY STATE TYPES
 // ============================================
-
-/**
- * History states record
- * Maps entity IDs to their history state arrays
- *
- * Based on HA frontend: HistoryStates
- */
-export type HistoryStates = Record<string, EntityHistoryState[]>;
 
 /**
  * Entity history state point
@@ -31,7 +23,7 @@ export interface EntityHistoryState {
   /** State value (compressed format from HA) */
   s: string;
   /** Attributes */
-  // oxlint-disable-next-line typescript/no-explicit-any -- public signature; tighten in 2.0
+  // oxlint-disable-next-line typescript/no-explicit-any -- Home Assistant attributes are open; widgets read them only through widget-sdk/hass
   a: Record<string, any>;
   /** Last changed timestamp (Unix timestamp in seconds, optional; if set, also applies to lu) */
   lc?: number;
@@ -49,7 +41,7 @@ export interface TimelineState {
   /** State value */
   state: string;
   /** Attributes */
-  // oxlint-disable-next-line typescript/no-explicit-any -- public signature; tighten in 2.0
+  // oxlint-disable-next-line typescript/no-explicit-any -- Home Assistant attributes are open; widgets read them only through widget-sdk/hass
   attributes?: Record<string, any>;
   /** Last changed timestamp */
   lastChanged?: number;
@@ -70,17 +62,9 @@ export interface EntityHistoryData {
   /** Loading state */
   loading: boolean;
   /** Error if any */
-  error: Error | null;
+  error: WatchError | null;
   /** Last fetched timestamp */
   lastFetched: number | null;
-}
-
-/**
- * History data for multiple entities
- */
-export interface HistoryData {
-  /** Entity ID -> History data */
-  [entityId: EntityId]: EntityHistoryData;
 }
 
 // ============================================
@@ -125,32 +109,4 @@ export interface EntityHistoryQueryOptions {
   minimalResponse?: boolean;
   /** No attributes */
   noAttributes?: boolean;
-}
-
-// ============================================
-// HISTORY RESULT TYPES
-// ============================================
-
-/**
- * History query result
- */
-export interface HistoryResult {
-  /** History data for each entity */
-  data: HistoryData;
-  /** Loading state */
-  loading: boolean;
-  /** Error if any */
-  error: Error | null;
-}
-
-/**
- * Single entity history result
- */
-export interface EntityHistoryResult {
-  /** History data */
-  data: EntityHistoryData | null;
-  /** Loading state */
-  loading: boolean;
-  /** Error if any */
-  error: Error | null;
 }

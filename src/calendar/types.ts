@@ -1,4 +1,4 @@
-import type { EntityId } from "../core/types";
+import type { EntityId, WatchError } from "../core/types";
 
 /**
  * One calendar event as HA serializes it over `calendar/event/subscribe`:
@@ -22,7 +22,7 @@ export interface CalendarEventsData {
   events: CalendarEvent[];
   /** True until the first snapshot for the current subscription arrives. */
   loading: boolean;
-  error: Error | null;
+  error: WatchError | null;
   /** Subscribed window bounds (ISO). */
   start: string;
   end: string;

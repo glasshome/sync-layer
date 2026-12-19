@@ -13,6 +13,8 @@
  * @packageDocumentation
  */
 
+import { deepEqual } from "../core/equal";
+import { createShared } from "../core/shared";
 import { state } from "../core/store";
 import type {
   AreaId,
@@ -22,6 +24,8 @@ import type {
   EntityId,
   EntityView,
 } from "../core/types";
+import type { WidgetAreaRow, WidgetDeviceRow } from "../home-assistant/widget-registry";
+import { hassMediaUrl } from "../home-assistant/media-url";
 import { getEntityViews } from "./views";
 
 // ============================================
@@ -64,39 +68,34 @@ function computeAreaMembership(): Map<AreaId, AreaMembership> {
   return byArea;
 }
 
-/** Membership for a single area, without indexing every other area. */
-function membershipFor(areaId: AreaId): AreaMembership {
-  const devices: DeviceRegistryEntry[] = [];
-  for (const device of Object.values(state.devices)) {
-    if (device.area_id === areaId) devices.push(device);
-  }
-  const entityIds: EntityId[] = [];
-  for (const [entityId, entry] of Object.entries(state.entityRegistry)) {
-    if (entityAreaId(entry) === areaId) entityIds.push(entityId);
-  }
-  return { devices, entityIds };
+const NO_MEMBERS: AreaMembership = { devices: [], entityIds: [] };
+
+function sameMembers(a: AreaMembership, b: AreaMembership): boolean {
+  return (
+    a.devices.length === b.devices.length &&
+    a.entityIds.length === b.entityIds.length &&
+    a.devices.every((device, i) => device === b.devices[i]) &&
+    a.entityIds.every((id, i) => id === b.entityIds[i])
+  );
 }
 
-// ============================================
-// DEVICE VIEW BUILDER
-// ============================================
+/** The registry pass, shared: every area view of the home reads the same result. */
+const homeMembership = createShared<void, Map<AreaId, AreaMembership>>(computeAreaMembership);
 
-/**
- * Build a DeviceView from registry data
- */
-export function buildDeviceView(device: DeviceRegistryEntry): DeviceView {
+/** One area's membership. A registry change elsewhere in the home leaves it untouched. */
+const membershipFor = createShared(
+  (areaId: AreaId): AreaMembership => homeMembership().get(areaId) ?? NO_MEMBERS,
+  { equals: sameMembers },
+);
+
+function buildDeviceView(device: WidgetDeviceRow): DeviceView {
   return {
     id: device.id,
-    name: device.name ?? "",
-    nameByUser: device.name_by_user ?? null,
+    name: device.name_by_user ?? device.name ?? "",
     manufacturer: device.manufacturer ?? null,
     model: device.model ?? null,
     swVersion: device.sw_version ?? null,
     areaId: device.area_id ?? null,
-    configEntries: device.config_entries ?? [],
-    connections: device.connections ?? [],
-    identifiers: device.identifiers ?? [],
-    disabledBy: device.disabled_by ?? null,
   };
 }
 
@@ -104,19 +103,34 @@ export function buildDeviceView(device: DeviceRegistryEntry): DeviceView {
 // AREA VIEW BUILDER
 // ============================================
 
+const settledKeys = (view: AreaView) => Object.keys(view).filter((key) => key !== "entities");
+
+/** Equal when every field but the lazy `entities` is equal by value; comparing never reads entity state. */
+export function areaViewEquals(a: AreaView | undefined, b: AreaView | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const keys = settledKeys(a);
+  const pick = (view: AreaView, key: string) => (view as unknown as Record<string, unknown>)[key];
+  return (
+    keys.length === settledKeys(b).length &&
+    keys.every((key) => deepEqual(pick(a, key), pick(b, key)))
+  );
+}
+
 /** Assemble an AreaView from pre-resolved membership. `entities` is a lazy
  *  getter: materializing live EntityViews reads entity state, so deferring it
  *  keeps callers that only need names/ids/counts off the per-state-tick
  *  recompute path. The getter stays reactive — read inside a tracking scope it
  *  tracks those entities' state and updates like any other store read. */
 function assembleAreaView(areaId: AreaId, membership: AreaMembership): AreaView {
-  const area = state.areas[areaId];
+  const area: WidgetAreaRow | undefined = state.areas[areaId];
   if (!area) {
     throw new Error(`Area ${areaId} not found`);
   }
 
   const devices = membership.devices.map((device) => buildDeviceView(device));
   const entityIds = membership.entityIds;
+  const picture = area.picture ?? null;
 
   return {
     id: areaId,
@@ -125,12 +139,12 @@ function assembleAreaView(areaId: AreaId, membership: AreaMembership): AreaView 
     aliases: Array.isArray(area.aliases) ? area.aliases : [],
     floorId: area.floor_id ?? null,
     icon: area.icon ?? null,
-    picture: area.picture ?? null,
+    get picture(): string | null {
+      return picture === null ? null : (hassMediaUrl(picture) ?? null);
+    },
     labels: Array.isArray(area.labels) ? area.labels : [],
     temperatureEntityId: area.temperature_entity_id ?? null,
     humidityEntityId: area.humidity_entity_id ?? null,
-    createdAt: area.created_at ?? new Date().toISOString(),
-    modifiedAt: area.modified_at ?? new Date().toISOString(),
     devices,
     entityIds,
     deviceIds: devices.map((d) => d.id),
@@ -138,6 +152,11 @@ function assembleAreaView(areaId: AreaId, membership: AreaMembership): AreaView 
       return entityIds.length > 0 ? getEntityViews(entityIds) : [];
     },
   };
+}
+
+/** The ids of the entities one area holds, without building its views. */
+export function areaEntityIds(areaId: AreaId): readonly EntityId[] {
+  return state.areas[areaId] ? membershipFor(areaId).entityIds : [];
 }
 
 /**
@@ -152,19 +171,8 @@ export function buildAreaView(areaId: AreaId): AreaView {
  * views stay lazy per area (see `assembleAreaView`).
  */
 export function getAreaViews(): AreaView[] {
-  const membership = computeAreaMembership();
+  const membership = homeMembership();
   return Object.keys(state.areas).map((areaId) =>
-    assembleAreaView(areaId, membership.get(areaId) ?? { devices: [], entityIds: [] }),
+    assembleAreaView(areaId, membership.get(areaId) ?? NO_MEMBERS),
   );
-}
-
-/**
- * Get area view
- */
-export function getAreaView(areaId: AreaId): AreaView | undefined {
-  try {
-    return buildAreaView(areaId);
-  } catch {
-    return undefined;
-  }
 }

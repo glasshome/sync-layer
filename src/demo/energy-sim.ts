@@ -572,37 +572,3 @@ export function synthesizeEnergyStatistics(
 
   return buckets;
 }
-
-// ============================================
-// ENERGY PREFERENCES (demo branch)
-// ============================================
-
-/** The demo energy dashboard preferences wiring the simulated sensors. */
-export function demoEnergyPreferences(): {
-  energy_sources: Array<Record<string, unknown>>;
-  device_consumption: Array<Record<string, unknown>>;
-} {
-  return {
-    energy_sources: [
-      { type: "solar", stat_energy_from: "sensor.solar_power" },
-      {
-        type: "grid",
-        flow_from: [{ stat_energy_from: "sensor.grid_import_power" }],
-        flow_to: [{ stat_energy_to: "sensor.grid_export_power" }],
-      },
-      {
-        type: "battery",
-        stat_energy_from: "sensor.battery_discharge_power",
-        stat_energy_to: "sensor.battery_charge_power",
-      },
-    ],
-    device_consumption: [
-      { stat_consumption: "sensor.fridge_power", name: "Fridge" },
-      { stat_consumption: "sensor.dishwasher_power", name: "Dishwasher" },
-      { stat_consumption: "sensor.washing_machine_power", name: "Washing Machine" },
-      { stat_consumption: "sensor.oven_power", name: "Oven" },
-      { stat_consumption: "sensor.ev_charger_power", name: "EV Charger" },
-      { stat_consumption: "sensor.always_on_power", name: "Always On" },
-    ],
-  };
-}

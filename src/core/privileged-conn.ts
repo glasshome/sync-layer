@@ -15,8 +15,7 @@
  *
  * Module-local and deliberately absent from `src/index.ts`. Not being exported
  * is the entire mechanism, so exporting it — directly, or by parking the value
- * on anything that is exported — reopens the hole. `check-widget-reachable-
- * surface.ts` fails the build if it ever becomes reachable again.
+ * on anything that is exported — reopens the hole.
  *
  * Plain variable rather than store state: every reader takes it imperatively
  * inside an async fetcher or command, so none of them tracked it reactively.
