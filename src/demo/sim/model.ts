@@ -1,3 +1,4 @@
+import type { Pose } from "../kinds/poses";
 import { noise } from "../world/noise";
 import type { World } from "../world/world";
 import type {
@@ -26,6 +27,8 @@ export interface DemoModel {
   clearHolds(kind: HoldUntil): void;
   /** Queues a call; when it comes due, entities held by then are skipped. */
   schedule(atMs: number, call: ServiceCall): void;
+  /** Rests a device's primary entity in a named state at once; throws on an id or word it refuses. */
+  pose(entityId: string, word: string): void;
 }
 
 export interface Driver {
@@ -53,6 +56,7 @@ export function createDemoModel(
     driver?: () => Driver;
     /** A device runs the ticks it missed only when a call or a projection reaches it (history replay). */
     lazyTicks?: boolean;
+    poses?: Partial<Record<KindName, Pose>>;
   },
 ): DemoModel {
   const stepMs = opts.stepMs ?? 1000;
@@ -129,6 +133,19 @@ export function createDemoModel(
     }
   }
 
+  function pose(entityId: string, word: string): void {
+    const d = byEntity.get(entityId);
+    if (!d) throw new Error(`demo: no device has ${entityId}`);
+    const primary = kinds[d.kind].entities(d).find((e) => e.primary)?.entityId;
+    const kindPose = primary === entityId ? opts.poses?.[d.kind] : undefined;
+    const words = kindPose?.words(d) ?? [];
+    if (!kindPose || words.length === 0) throw new Error(`demo: ${entityId} takes no states`);
+    if (!words.includes(word)) {
+      throw new Error(`demo: ${entityId} cannot rest in "${word}"; it takes: ${words.join(", ")}`);
+    }
+    states.set(d.key, kindPose.rest(stateOf(d), word, d, ctx()));
+  }
+
   const model: DemoModel = {
     get nowMs() {
       return nowMs;
@@ -167,6 +184,7 @@ export function createDemoModel(
       queue.push({ atMs, seq: queueSeq++, call });
       queue.sort((a, b) => a.atMs - b.atMs || a.seq - b.seq);
     },
+    pose,
   };
   driver?.settle(model);
   return model;
