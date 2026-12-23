@@ -1,4 +1,6 @@
+import type { HassForecast } from "@glasshome/ha-types";
 import { CONDITIONS, type Condition } from "@glasshome/widget-contract";
+import { num } from "./attributes";
 
 /**
  * Weather forecast entry
@@ -7,11 +9,12 @@ import { CONDITIONS, type Condition } from "@glasshome/widget-contract";
 export interface WeatherForecast {
   /** Forecast datetime (ISO 8601) */
   datetime: string;
-  /** Temperature (in unit system) */
+  /** Temperature (in unit system); a daily row's high */
   temperature?: number;
   /** Temperature low (for daily forecasts) */
   temp_low?: number;
-  /** Temperature high (for daily forecasts) */
+  // major: M-sync-layer-temp-high
+  /** @deprecated Never filled. Read `temperature`, which is the high on a daily row. */
   temp_high?: number;
   /** Humidity percentage */
   humidity?: number;
@@ -19,9 +22,9 @@ export interface WeatherForecast {
   wind_bearing?: number;
   /** Wind speed (in unit system) */
   wind_speed?: number;
-  /** Precipitation probability (0-100) */
-  precipitation?: number;
   /** Precipitation amount (in unit system) */
+  precipitation?: number;
+  /** Precipitation probability (0-100) */
   precipitation_probability?: number;
   /** Condition (e.g., "sunny", "cloudy", "rainy") */
   condition?: Condition;
@@ -33,31 +36,37 @@ export interface WeatherForecast {
   uv_index?: number;
 }
 
-const NUMBER_KEYS = [
-  "temperature",
-  "temp_low",
-  "temp_high",
-  "humidity",
-  "wind_bearing",
-  "wind_speed",
-  "precipitation",
-  "precipitation_probability",
-  "pressure",
-  "cloud_coverage",
-  "uv_index",
-] as const;
+/** Every key Home Assistant sends in a forecast row, with the field it fills; null is a key nobody reads. */
+const FIELD_OF = {
+  datetime: "datetime",
+  condition: "condition",
+  temperature: "temperature",
+  templow: "temp_low",
+  apparent_temperature: null,
+  dew_point: null,
+  humidity: "humidity",
+  precipitation: "precipitation",
+  precipitation_probability: "precipitation_probability",
+  pressure: "pressure",
+  wind_bearing: "wind_bearing",
+  wind_speed: "wind_speed",
+  wind_gust_speed: null,
+  cloud_coverage: "cloud_coverage",
+  uv_index: "uv_index",
+  is_daytime: null,
+} as const satisfies Record<keyof HassForecast, keyof WeatherForecast | null>;
 
 export const isCondition = (word: unknown): word is Condition =>
   typeof word === "string" && (CONDITIONS as readonly string[]).includes(word);
 
-/** Keeps the thirteen listed keys of a forecast row; an unknown condition word reads as absent. */
-export function closeForecast(
-  row: { datetime: string } & Record<string, unknown>,
-): WeatherForecast {
+/** A reading that is null, or no number, is absent; so is an unknown condition word. */
+export function closeForecast(row: HassForecast): WeatherForecast {
   const out: WeatherForecast = { datetime: row.datetime };
-  for (const key of NUMBER_KEYS) {
-    const value = row[key];
-    if (typeof value === "number") out[key] = value;
+  for (const key of Object.keys(FIELD_OF) as (keyof HassForecast)[]) {
+    const field = FIELD_OF[key];
+    if (field === null || field === "datetime" || field === "condition") continue;
+    const value = num(row[key]);
+    if (value !== undefined) out[field] = value;
   }
   if (isCondition(row.condition)) out.condition = row.condition;
   return out;

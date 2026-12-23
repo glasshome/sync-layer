@@ -6,6 +6,11 @@
       "id": "M-sync-layer-side-effects",
       "targets": ["sync-layer@2.0.0"],
       "what": "sync-layer package.json keeps sideEffects: true until bun honours sideEffects: false"
+    },
+    {
+      "id": "M-sync-layer-temp-high",
+      "targets": ["sync-layer@2.0.0", "widget-sdk@3.0.0"],
+      "what": "WeatherForecast.temp_high goes; a daily row's high is temperature"
     }
   ]
 }

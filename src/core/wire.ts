@@ -3,7 +3,7 @@
  * match is dropped here with a diagnostic and never reaches the store.
  */
 
-import type { EntityRegistryEntry, HassConfig } from "@glasshome/ha-types";
+import type { EntityRegistryEntry, HassConfig, HassForecast } from "@glasshome/ha-types";
 import * as z from "zod/mini";
 import type { CalendarEvent } from "../calendar/types";
 import { closeForecast } from "../home-assistant/forecast";
@@ -401,8 +401,6 @@ const ForecastRow = z.looseObject({ datetime: z.string() });
 
 /** A `weather/subscribe_forecast` push; `forecast: null` is an empty forecast. */
 export const decodeForecast = (raw: unknown): WeatherForecast[] | null =>
-  decodeRows<{ datetime: string } & Record<string, unknown>>(
-    "forecast",
-    ForecastRow,
-    field(raw, "forecast") ?? [],
-  )?.map(closeForecast) ?? null;
+  decodeRows<HassForecast>("forecast", ForecastRow, field(raw, "forecast") ?? [])?.map(
+    closeForecast,
+  ) ?? null;

@@ -15,14 +15,9 @@ import {
 } from "../history/statistics";
 import type { EntityHistoryState } from "../history/types";
 import { trackForecast } from "../weather/track";
-import type { ForecastType, WeatherForecast } from "../weather/types";
+import type { WeatherForecast } from "../weather/types";
 
 const FORECAST_TIMEOUT_MS = 10_000;
-
-interface ForecastEvent {
-  type: ForecastType;
-  forecast: WeatherForecast[] | null;
-}
 
 const history: DataSource["history"] = async (options) => {
   const {
@@ -137,8 +132,8 @@ const forecast: DataSource["forecast"] = (entityId, type) => {
     }, FORECAST_TIMEOUT_MS);
 
     conn
-      .subscribeMessage<ForecastEvent>(
-        (event: ForecastEvent) => {
+      .subscribeMessage<unknown>(
+        (event) => {
           if (resolved) return;
           if (event && typeof event === "object" && "forecast" in event) {
             resolved = true;
