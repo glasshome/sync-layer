@@ -1,9 +1,13 @@
 import { createManualClock } from "@glasshome/widget-contract/clock";
 import { afterEach, expect, test } from "bun:test";
+import { flush } from "solid-js";
+import { setState } from "../core/store";
 import { dataSource, installDataSource } from "../core/data-source";
 import { fetchStatisticsDuringPeriod } from "../history/statistics";
 import { fetchForecast } from "../weather/fetch";
 import { loadDemoHouse, unloadDemoData } from "./demo-provider";
+
+type Row = Record<string, unknown>;
 
 const PINNED = { clock: { pinned: "2026-06-21T12:00:00Z", seed: 1 } } as const;
 
@@ -64,4 +68,15 @@ test("a demo entity with its own forecast keeps the same rules", async () => {
   await loadDemoHouse(PINNED);
   await expectDays("weather.demo_rainy");
   await expectHours("weather.demo_rainy");
+});
+
+test("a demo day whose rain chance is null takes its condition's", async () => {
+  await loadDemoHouse(PINNED);
+  setState((draft) => {
+    const forecast = draft.entities["weather.demo_rainy"]?.attributes?.forecast as Row[];
+    for (const row of forecast) row.precipitation_probability = null;
+  });
+  flush();
+  for (const day of await fetchForecast("weather.demo_rainy", "daily"))
+    expect(day.precipitation_probability).toBeNumber();
 });

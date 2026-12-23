@@ -51,7 +51,10 @@ const attributeRows = (entityId: EntityId): AttributeRow[] => {
 };
 
 const attributeDays = (rows: AttributeRow[]): AttributeRow[] =>
-  rows.map((d) => ({ precipitation_probability: rainChance(d.condition), ...d }));
+  rows.map((d) => ({
+    ...d,
+    precipitation_probability: d.precipitation_probability ?? rainChance(d.condition),
+  }));
 
 const modelHours = (nowMs: number): HassForecast[] =>
   weatherForecastHourly(nowMs, getWorld()).map((h) => ({
