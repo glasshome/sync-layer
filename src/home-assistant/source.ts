@@ -13,11 +13,8 @@ import {
   type StatisticValue,
 } from "../history/statistics";
 import type { EntityHistoryState } from "../history/types";
-import { subscribeForecast } from "../weather/subscribe";
+import { fetchForecastOnce } from "../weather/subscribe";
 import { trackForecast } from "../weather/track";
-import type { WeatherForecast } from "../weather/types";
-
-const FORECAST_TIMEOUT_MS = 10_000;
 
 const history: DataSource["history"] = async (options) => {
   const {
@@ -114,46 +111,8 @@ const statistics: DataSource["statistics"] = async (statisticIds, options) => {
 
 const forecast: DataSource["forecast"] = (entityId, type) => {
   const conn = privilegedConn();
-  if (!conn) {
-    return Promise.reject(new Error("Not connected"));
-  }
-
-  return new Promise<WeatherForecast[]>((resolve, reject) => {
-    let resolved = false;
-    let unsubscribe: (() => Promise<void>) | null = null;
-
-    const timeout = setTimeout(() => {
-      if (!resolved && unsubscribe) {
-        resolved = true;
-        unsubscribe()
-          .then(() => reject(new Error("Forecast subscription timeout")))
-          .catch(() => reject(new Error("Forecast subscription timeout")));
-      }
-    }, FORECAST_TIMEOUT_MS);
-
-    subscribeForecast(conn, entityId, type, (rows) => {
-      if (resolved) return;
-      resolved = true;
-      clearTimeout(timeout);
-      const forecastArray = rows ?? [];
-      if (unsubscribe) {
-        unsubscribe()
-          .then(() => resolve(forecastArray))
-          .catch(() => resolve(forecastArray));
-      } else {
-        resolve(forecastArray);
-      }
-    })
-      .then((unsubFn) => {
-        unsubscribe = unsubFn;
-        if (resolved) return unsubFn().catch(() => {});
-      })
-      .catch((error) => {
-        resolved = true;
-        clearTimeout(timeout);
-        reject(error);
-      });
-  });
+  if (!conn) return Promise.reject(new Error("Not connected"));
+  return fetchForecastOnce(conn, entityId, type);
 };
 
 const callService: DataSource["callService"] = async (

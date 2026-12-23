@@ -57,6 +57,7 @@ export class BridgeInvalidAuthError extends Error {
 export function createHaBridge(worker: Worker, events: BridgeEvents = {}): HaBridge {
   let nextId = 1;
   let connState: ConnState = "disconnected";
+  let ended: Error | null = null;
   const pendingSends = new Map<
     number,
     { resolve: (v: unknown) => void; reject: (e: Error) => void }
@@ -137,6 +138,7 @@ export function createHaBridge(worker: Worker, events: BridgeEvents = {}): HaBri
   };
 
   function sendMessagePromise<T>(message: unknown): Promise<T> {
+    if (ended) return Promise.reject(ended);
     const id = nextId++;
     return new Promise<T>((resolve, reject) => {
       pendingSends.set(id, { resolve: resolve as (v: unknown) => void, reject });
@@ -155,6 +157,7 @@ export function createHaBridge(worker: Worker, events: BridgeEvents = {}): HaBri
     callback: (payload: unknown) => void,
     message: unknown,
   ): Promise<() => Promise<void>> {
+    if (ended) return Promise.reject(ended);
     const id = nextId++;
     subCallbacks.set(id, callback);
     return new Promise((resolve, reject) => {
@@ -230,7 +233,8 @@ export function createHaBridge(worker: Worker, events: BridgeEvents = {}): HaBri
       };
     },
     terminate() {
-      failAllPending("HA bridge terminated");
+      ended = new Error("HA bridge terminated");
+      failAllPending(ended.message);
       worker.terminate();
     },
   };

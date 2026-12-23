@@ -1,8 +1,11 @@
+import { createManualClock } from "@glasshome/widget-contract/clock";
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import * as real from "home-assistant-js-websocket";
+import { startWebRtcSession } from "../camera/webrtc";
 import { setPrivilegedConn } from "../core/privileged-conn";
 import { state } from "../core/store";
 import { forceResubscribeForecasts, resetForecastTracking, trackForecast } from "../weather/track";
+import { fetchForecastOnce } from "../weather/subscribe";
 import type { MainToWorker } from "./protocol";
 
 type Push = (message: unknown) => void;
@@ -123,6 +126,61 @@ describe("a subscription through the worker", () => {
     const subscribed = open.conn.subscribeMessage(() => {}, { type: "x" });
     open.terminate();
     await expect(subscribed).rejects.toThrow("terminated");
+  });
+
+  test("a terminated bridge refuses at once, so a forecast it held is asked on the next one", async () => {
+    open = await link();
+    answer = () => new Promise(() => {});
+    setPrivilegedConn(open.conn);
+    trackForecast("weather.home", "daily");
+    await settle();
+    open.terminate();
+    await expect(open.conn.sendMessagePromise({ type: "x" })).rejects.toThrow("terminated");
+
+    open = await link();
+    setPrivilegedConn(open.conn);
+    answer = async () => () => {};
+    await forceResubscribeForecasts();
+    expect(asked.map((m) => m.forecast_type)).toEqual(["daily"]);
+  });
+
+  test("disconnecting rejects what is still in flight", async () => {
+    open = await link();
+    answer = () => new Promise(() => {});
+    const subscribed = open.conn.subscribeMessage(() => {}, { type: "x" });
+    await settle();
+    open.disconnect();
+    await expect(subscribed).rejects.toThrow("Connection lost");
+  });
+
+  test("a camera offer that fails before it is accepted is still closed", async () => {
+    open = await link();
+    let closed = 0;
+    answer = async (_message, push) => {
+      push({ type: "error", code: "webrtc_offer_failed", message: "No stream" });
+      return () => void closed++;
+    };
+    setPrivilegedConn(open.conn);
+    await expect(startWebRtcSession("camera.door", "offer", () => {})).rejects.toThrow("No stream");
+    await settle();
+    expect(closed).toBe(1);
+  });
+
+  test("a fetched forecast nobody answers times out, and closes if it is accepted later", async () => {
+    open = await link();
+    let accept = () => {};
+    let closed = 0;
+    answer = () => new Promise((resolve) => (accept = () => resolve(() => void closed++)));
+    const clock = createManualClock(0);
+    const outcome = fetchForecastOnce(open.conn, "weather.home", "hourly", clock).then(
+      () => "answered",
+      (error: Error) => error.message,
+    );
+    await clock.advance(10_000);
+    expect(await outcome).toBe("Forecast subscription timeout");
+    accept();
+    await settle();
+    expect(closed).toBe(1);
   });
 
   test("a refused registry event never fails the page's load", async () => {
