@@ -5,12 +5,13 @@ import { useForecast } from "../solid/hooks";
 import { setPrivilegedConn } from "../core/privileged-conn";
 import { resetStore, state } from "../core/store";
 import { forceResubscribeForecasts, resetForecastTracking, trackForecast } from "./track";
+import type { HassForecast } from "@glasshome/ha-types";
 import type { Condition } from "@glasshome/widget-contract";
 import type { WeatherForecast } from "./types";
 
 interface Sub {
   message: Record<string, unknown>;
-  push: (payload: { forecast: WeatherForecast[] | null }) => void;
+  push: (payload: { forecast: HassForecast[] | null }) => void;
   unsubbed: boolean;
 }
 
@@ -149,7 +150,7 @@ describe("useForecast", () => {
       forecast: [
         { datetime: "d1", temperature: 4, condition: "rainy", native_temperature: 5 },
         { datetime: "d2", condition: "volcanic" },
-      ] as unknown as WeatherForecast[],
+      ] as unknown as HassForecast[],
     });
     flush();
     expect(state.forecasts[W]?.forecasts.daily).toEqual([
