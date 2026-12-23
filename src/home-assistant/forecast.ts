@@ -1,6 +1,6 @@
 import type { HassForecast } from "@glasshome/ha-types";
 import { CONDITIONS, type Condition } from "@glasshome/widget-contract";
-import { num } from "./attributes";
+import { bearing, num } from "./attributes";
 
 /**
  * Weather forecast entry
@@ -65,9 +65,27 @@ export function closeForecast(row: HassForecast): WeatherForecast {
   for (const key of Object.keys(FIELD_OF) as (keyof HassForecast)[]) {
     const field = FIELD_OF[key];
     if (field === null || field === "datetime" || field === "condition") continue;
-    const value = num(row[key]);
+    const value = field === "wind_bearing" ? bearing(row[key]) : num(row[key]);
     if (value !== undefined) out[field] = value;
   }
   if (isCondition(row.condition)) out.condition = row.condition;
   return out;
+}
+
+/** A day's low is the night that follows it, where Home Assistant sends the two as separate rows. */
+export function daysFromHalves(rows: HassForecast[]): HassForecast[] {
+  const lowOf = (night: HassForecast) => night.templow ?? night.temperature;
+  const dateOf = (row: HassForecast) => row.datetime.slice(0, "2026-12-23".length);
+  const days: HassForecast[] = [];
+  rows.forEach((row, i) => {
+    const next = rows[i + 1];
+    if (row.is_daytime !== false) {
+      const night = next?.is_daytime === false ? next : undefined;
+      days.push({ ...row, templow: night ? lowOf(night) : row.templow });
+      return;
+    }
+    const isTonight = i === 0 && (!next || dateOf(next) !== dateOf(row));
+    if (isTonight) days.push({ ...row, temperature: null, templow: lowOf(row) });
+  });
+  return days;
 }

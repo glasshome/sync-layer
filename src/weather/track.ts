@@ -3,7 +3,7 @@ import { updateRow } from "../core/merge";
 import { privilegedConn } from "../core/privileged-conn";
 import type { EntityId, WatchError } from "../core/types";
 import { watchError } from "../core/watch-error";
-import { decodeForecast } from "../core/wire";
+import { subscribeForecast } from "./subscribe";
 import type { ForecastType, WeatherForecast } from "./types";
 
 /**
@@ -135,13 +135,9 @@ async function runReconcile(key: Key): Promise<void> {
   const entry = { unsub: null as (() => void | Promise<void>) | null };
   active.set(key, entry);
   try {
-    entry.unsub = await conn.subscribeMessage<unknown>(
-      (msg) => {
-        const forecast = decodeForecast(msg);
-        if (forecast) writeForecast(entityId, type, forecast, null);
-      },
-      { type: "weather/subscribe_forecast", entity_id: entityId, forecast_type: type },
-    );
+    entry.unsub = await subscribeForecast(conn, entityId, type, (forecast) => {
+      if (forecast) writeForecast(entityId, type, forecast, null);
+    });
   } catch (err) {
     active.delete(key);
     writeForecast(entityId, type, null, watchError(err));

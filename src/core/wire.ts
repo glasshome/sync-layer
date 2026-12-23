@@ -6,7 +6,7 @@
 import type { EntityRegistryEntry, HassConfig, HassForecast } from "@glasshome/ha-types";
 import * as z from "zod/mini";
 import type { CalendarEvent } from "../calendar/types";
-import { closeForecast } from "../home-assistant/forecast";
+import { closeForecast, daysFromHalves } from "../home-assistant/forecast";
 import { preferLocalPicture } from "../home-assistant/local-picture";
 import { deepEqual } from "./equal";
 import type { WeatherForecast } from "../weather/types";
@@ -399,8 +399,15 @@ export const decodeCalendarEvents = (raw: unknown): CalendarEvent[] | null =>
 
 const ForecastRow = z.looseObject({ datetime: z.string() });
 
+const forecastRows = (raw: unknown): HassForecast[] | null =>
+  decodeRows<HassForecast>("forecast", ForecastRow, field(raw, "forecast") ?? []);
+
 /** A `weather/subscribe_forecast` push; `forecast: null` is an empty forecast. */
 export const decodeForecast = (raw: unknown): WeatherForecast[] | null =>
-  decodeRows<HassForecast>("forecast", ForecastRow, field(raw, "forecast") ?? [])?.map(
-    closeForecast,
-  ) ?? null;
+  forecastRows(raw)?.map(closeForecast) ?? null;
+
+/** A `twice_daily` push read as one row a day. */
+export function decodeDaysFromHalves(raw: unknown): WeatherForecast[] | null {
+  const rows = forecastRows(raw);
+  return rows && daysFromHalves(rows).map(closeForecast);
+}
