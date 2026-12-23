@@ -102,6 +102,21 @@ describe("daysFromHalves", () => {
     ).toEqual([["2026-12-24", 7, -1]]);
   });
 
+  test("a day's rain chance covers its night", () => {
+    const wet = (row: Parameters<typeof daysFromHalves>[0][number], chance: number | null) => ({
+      ...row,
+      precipitation_probability: chance,
+    });
+    const chances = daysFromHalves([
+      wet(day("2026-12-23", 9), 10),
+      wet(night("2026-12-23", 2), 90),
+      wet(day("2026-12-24", 7), 40),
+      wet(night("2026-12-24", -1), null),
+      wet(day("2026-12-25", 7), null),
+    ]).map((d) => closeForecast(d).precipitation_probability);
+    expect(chances).toEqual([90, 40, undefined]);
+  });
+
   test("a last day with no night yet has a high alone", () => {
     expect(read([day("2026-12-23", 9)])).toEqual([["2026-12-23", 9, undefined]]);
   });

@@ -216,3 +216,18 @@ describe("a home whose weather offers day and night halves only", () => {
     await expect(homeAssistantSource.forecast(W, "hourly")).rejects.toThrow("boom");
   });
 });
+
+test("a fetched forecast that answers before its subscription settles still closes it", async () => {
+  const conn = makeFakeConn();
+  setPrivilegedConn({
+    ...conn,
+    subscribeMessage<T>(callback: (m: T) => void, message: unknown) {
+      const subscribed = conn.subscribeMessage(callback, message);
+      conn.subs[0]?.push({ forecast: [] });
+      return subscribed;
+    },
+  });
+  expect(await homeAssistantSource.forecast(W, "hourly")).toEqual([]);
+  await settle();
+  expect(conn.subs[0]?.unsubbed).toBe(true);
+});

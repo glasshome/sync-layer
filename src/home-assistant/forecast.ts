@@ -72,16 +72,25 @@ export function closeForecast(row: HassForecast): WeatherForecast {
   return out;
 }
 
-/** A day's low is the night that follows it, where Home Assistant sends the two as separate rows. */
+/** A day takes its low from the night that follows it, and the higher rain chance of the two, where Home Assistant sends the two as separate rows. */
 export function daysFromHalves(rows: HassForecast[]): HassForecast[] {
   const lowOf = (night: HassForecast) => night.templow ?? night.temperature;
+  const wetter = (day: HassForecast, night: HassForecast) => {
+    const chances = [day, night].map((row) => num(row.precipitation_probability) ?? -1);
+    const chance = Math.max(...chances);
+    return chance < 0 ? null : chance;
+  };
   const dateOf = (row: HassForecast) => row.datetime.slice(0, "2026-12-23".length);
   const days: HassForecast[] = [];
   rows.forEach((row, i) => {
     const next = rows[i + 1];
     if (row.is_daytime !== false) {
       const night = next?.is_daytime === false ? next : undefined;
-      days.push({ ...row, templow: night ? lowOf(night) : row.templow });
+      days.push(
+        night
+          ? { ...row, templow: lowOf(night), precipitation_probability: wetter(row, night) }
+          : row,
+      );
       return;
     }
     const isTonight = i === 0 && (!next || dateOf(next) !== dateOf(row));

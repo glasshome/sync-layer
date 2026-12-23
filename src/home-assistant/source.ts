@@ -146,6 +146,7 @@ const forecast: DataSource["forecast"] = (entityId, type) => {
     })
       .then((unsubFn) => {
         unsubscribe = unsubFn;
+        if (resolved) return unsubFn().catch(() => {});
       })
       .catch((error) => {
         resolved = true;
