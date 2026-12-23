@@ -62,6 +62,7 @@ export function createHaBridge(worker: Worker, events: BridgeEvents = {}): HaBri
     { resolve: (v: unknown) => void; reject: (e: Error) => void }
   >();
   const subCallbacks = new Map<number, (payload: unknown) => void>();
+  const pendingSubs = new Map<number, { resolve: () => void; reject: (e: Error) => void }>();
   const rawListeners = new Set<(message: unknown) => void>();
   let pendingConnect: { resolve: () => void; reject: (e: Error) => void } | null = null;
 
@@ -72,6 +73,8 @@ export function createHaBridge(worker: Worker, events: BridgeEvents = {}): HaBri
     const err = new Error(reason);
     for (const { reject } of pendingSends.values()) reject(err);
     pendingSends.clear();
+    for (const { reject } of pendingSubs.values()) reject(err);
+    pendingSubs.clear();
     pendingConnect?.reject(err);
     pendingConnect = null;
   };
@@ -114,9 +117,19 @@ export function createHaBridge(worker: Worker, events: BridgeEvents = {}): HaBri
         for (const listener of rawListeners) listener(msg.payload);
         break;
       }
-      case "sub_end":
-        subCallbacks.delete(msg.id);
+      case "sub_ok":
+        pendingSubs.get(msg.id)?.resolve();
+        pendingSubs.delete(msg.id);
         break;
+      case "sub_end": {
+        subCallbacks.delete(msg.id);
+        const error = new Error(msg.error ?? "Subscription refused");
+        const pending = pendingSubs.get(msg.id);
+        pendingSubs.delete(msg.id);
+        if (pending) pending.reject(error);
+        else console.error("[@glasshome/sync-layer] subscription refused:", error);
+        break;
+      }
       case "denial":
         events.onDenial?.(msg);
         break;
@@ -131,19 +144,34 @@ export function createHaBridge(worker: Worker, events: BridgeEvents = {}): HaBri
     });
   }
 
-  function subscribe(
-    kind: "events" | "message",
-    callback: (payload: unknown) => void,
-    eventType?: string,
-    message?: unknown,
-  ): () => Promise<void> {
-    const id = nextId++;
-    subCallbacks.set(id, callback);
-    post({ k: "sub", id, kind, eventType, message });
+  function closer(id: number): () => Promise<void> {
     return async () => {
       subCallbacks.delete(id);
       post({ k: "unsub", id });
     };
+  }
+
+  function subscribeMessage(
+    callback: (payload: unknown) => void,
+    message: unknown,
+  ): Promise<() => Promise<void>> {
+    const id = nextId++;
+    subCallbacks.set(id, callback);
+    return new Promise((resolve, reject) => {
+      pendingSubs.set(id, { resolve: () => resolve(closer(id)), reject });
+      post({ k: "sub", id, kind: "message", message });
+    });
+  }
+
+  /** Never waits or rejects: an account Home Assistant refuses one event still loads the home. */
+  function subscribeEvents(
+    callback: (payload: unknown) => void,
+    eventType?: string,
+  ): Promise<() => Promise<void>> {
+    const id = nextId++;
+    subCallbacks.set(id, callback);
+    post({ k: "sub", id, kind: "events", eventType });
+    return Promise.resolve(closer(id));
   }
 
   const conn: SyncLayerConnection = {
@@ -157,9 +185,9 @@ export function createHaBridge(worker: Worker, events: BridgeEvents = {}): HaBri
       return connState === "connected" ? ("authenticated" as const) : ("pending" as const);
     },
     subscribeEvents: (callback: (event: HAEvent<unknown>) => void, eventType?: string) =>
-      Promise.resolve(subscribe("events", callback as (p: unknown) => void, eventType)),
+      subscribeEvents(callback as (p: unknown) => void, eventType),
     subscribeMessage: <T>(callback: (message: T) => void, message: unknown) =>
-      Promise.resolve(subscribe("message", callback as (p: unknown) => void, undefined, message)),
+      subscribeMessage(callback as (p: unknown) => void, message),
     sendMessagePromise,
     addEventListener: (handler: (message: unknown) => void) => {
       rawListeners.add(handler);
