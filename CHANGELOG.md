@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.1.1](https://github.com/glasshome/sync-layer/compare/v1.1.0...v1.1.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* a day's rain chance covers its night, and a fetched forecast always closes its subscription ([8d85494](https://github.com/glasshome/sync-layer/commit/8d854945491c9f2cd45367e2536327384d5aac49))
+* **demo:** a null rain chance takes its condition's ([f5b5429](https://github.com/glasshome/sync-layer/commit/f5b5429e67e1da9c9a80133518cdfc6f771781d1))
+* **deps:** ha-types 0.3.0 ([61a9ad1](https://github.com/glasshome/sync-layer/commit/61a9ad1704c27bd21e00a526eac86727daea43de))
+* read compass wind words, and build daily forecasts from day and night halves ([ad07831](https://github.com/glasshome/sync-layer/commit/ad07831f1dcb73f05f8ea734284ab5c9c9ecf235))
+* **sync-layer:** a forecast row reads Home Assistant's templow as the day's low ([e63dad9](https://github.com/glasshome/sync-layer/commit/e63dad9d58de05095f3bd78cf7b9298b63008d9e))
+* **sync-layer:** the demo's forecast runs through the Home Assistant decoder ([022345c](https://github.com/glasshome/sync-layer/commit/022345cf71a42befb6038febeb43dbb6b1cc8908))
+
 ## [1.1.0](https://github.com/glasshome/sync-layer/compare/v1.0.1...v1.1.0) (2026-12-19)
 
 
