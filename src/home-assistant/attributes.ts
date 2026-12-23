@@ -3,6 +3,18 @@ export type Attributes = Readonly<Record<string, unknown>>;
 export const num = (v: unknown): number | undefined =>
   typeof v === "number" && Number.isFinite(v) ? v : undefined;
 
+const COMPASS = "N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW".split(" ");
+const DEGREES_PER_POINT = 360 / COMPASS.length;
+
+/** Home Assistant sends a wind direction as degrees or as a compass word. */
+export function bearing(v: unknown): number | undefined {
+  if (typeof v !== "string") return num(v);
+  const word = v.trim().toUpperCase();
+  if (word === "") return undefined;
+  const point = COMPASS.indexOf(word);
+  return point >= 0 ? point * DEGREES_PER_POINT : num(Number(word));
+}
+
 export const text = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 
 export const flag = (v: unknown): boolean | undefined => (typeof v === "boolean" ? v : undefined);

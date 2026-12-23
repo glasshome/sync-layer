@@ -1,3 +1,4 @@
+import type { HassForecast } from "@glasshome/ha-types";
 import { demoAssetUrl } from "../assets";
 import { localTime } from "../world/local-time";
 import { noise } from "../world/noise";
@@ -291,7 +292,7 @@ function weatherForecastDay(
   world: World,
   dayOffset: number,
   ctxNoise: (key: string) => number,
-): Record<string, unknown> {
+): HassForecast {
   const lt = localTime(nowMs, world.timeZone);
   const noonMs = lt.midnightMs + dayOffset * 86_400_000 + 12 * 3_600_000;
   const cloud = cloudCover(noonMs, world);
@@ -306,13 +307,9 @@ function weatherForecastDay(
   };
 }
 
-export function weatherForecastHourly(
-  nowMs: number,
-  world: World,
-  hours = 24,
-): Record<string, unknown>[] {
+export function weatherForecastHourly(nowMs: number, world: World, hours = 24): HassForecast[] {
   const firstHourMs = Math.floor(nowMs / 3_600_000) * 3_600_000;
-  return Array.from({ length: hours }, (_, i) => {
+  return Array.from({ length: hours }, (_, i): HassForecast => {
     const t = firstHourMs + i * 3_600_000;
     const sunUp = solarElevation(t, world.latitude, world.longitude) > -0.833;
     const noiseVal = noise(world.seed, `weather:condition:${localTime(t, world.timeZone).dateKey}`);
@@ -518,7 +515,7 @@ export const WEATHER_FIXTURES: WeatherFixture[] = [
   },
 ];
 
-function buildShowcaseForecast(w: WeatherFixture, midnightMs: number): Record<string, unknown>[] {
+function buildShowcaseForecast(w: WeatherFixture, midnightMs: number): HassForecast[] {
   const day = (n: number) => new Date(midnightMs + n * 86_400_000).toISOString();
   return [
     { datetime: day(0), condition: w.state, temperature: w.temp, templow: w.low },

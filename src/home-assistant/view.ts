@@ -1,7 +1,7 @@
 import { DEVICE_CLASSES, type Kind } from "@glasshome/widget-contract";
 import type { EntityView, KindEntityView, OtherEntityView, RawEntityView } from "../core/types";
 import { abilitiesOf } from "./abilities";
-import { type Attributes, defined, flag, kelvinOf, num, text, texts } from "./attributes";
+import { bearing, type Attributes, defined, flag, kelvinOf, num, text, texts } from "./attributes";
 import { hassMediaUrl } from "./media-url";
 import { isOn, kindOf, readState } from "./reading";
 
@@ -117,7 +117,7 @@ function windOf(a: Attributes): EntityView["wind"] {
   const speed = num(a.wind_speed);
   const unit = text(a.wind_speed_unit);
   if (speed === undefined || unit === undefined) return undefined;
-  return defined({ speed, unit, bearing: num(a.wind_bearing) }) as EntityView["wind"];
+  return defined({ speed, unit, bearing: bearing(a.wind_bearing) }) as EntityView["wind"];
 }
 
 const weather: Reader = (a) =>

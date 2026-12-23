@@ -386,6 +386,14 @@ describe("calendars across a reconnect", () => {
 });
 
 describe("forecasts", () => {
+  test("a daily forecast from the fake Home Assistant carries its low", async () => {
+    await connect({ forecasts: ["weather.home"] });
+    cleanups.push(trackForecast("weather.home", "daily"));
+    await settle();
+
+    expect(state.forecasts["weather.home"]?.forecasts.daily?.[0]?.temp_low).toBe(2);
+  });
+
   test("an unchanged forecast push notifies no reader", async () => {
     const r = await connect({ forecasts: ["weather.home"] });
     cleanups.push(trackForecast("weather.home", "daily"));

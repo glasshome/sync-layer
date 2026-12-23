@@ -4,7 +4,6 @@ import { messageOf, sendCommand } from "../commands/service";
 import type { DataSource } from "../core/data-source";
 import { privilegedConn } from "../core/privileged-conn";
 import type { EntityId } from "../core/types";
-import { decodeForecast } from "../core/wire";
 import { entityIdHistoryNeedsAttributes } from "../history/constants";
 import { trackHistoryLocally, untrackHistoryLocally } from "../history/query";
 import {
@@ -14,15 +13,11 @@ import {
   type StatisticValue,
 } from "../history/statistics";
 import type { EntityHistoryState } from "../history/types";
+import { subscribeForecast } from "../weather/subscribe";
 import { trackForecast } from "../weather/track";
-import type { ForecastType, WeatherForecast } from "../weather/types";
+import type { WeatherForecast } from "../weather/types";
 
 const FORECAST_TIMEOUT_MS = 10_000;
-
-interface ForecastEvent {
-  type: ForecastType;
-  forecast: WeatherForecast[] | null;
-}
 
 const history: DataSource["history"] = async (options) => {
   const {
@@ -136,31 +131,22 @@ const forecast: DataSource["forecast"] = (entityId, type) => {
       }
     }, FORECAST_TIMEOUT_MS);
 
-    conn
-      .subscribeMessage<ForecastEvent>(
-        (event: ForecastEvent) => {
-          if (resolved) return;
-          if (event && typeof event === "object" && "forecast" in event) {
-            resolved = true;
-            clearTimeout(timeout);
-            const forecastArray = decodeForecast(event) ?? [];
-            if (unsubscribe) {
-              unsubscribe()
-                .then(() => resolve(forecastArray))
-                .catch(() => resolve(forecastArray));
-            } else {
-              resolve(forecastArray);
-            }
-          }
-        },
-        {
-          type: "weather/subscribe_forecast",
-          entity_id: entityId,
-          forecast_type: type === "twice_daily" ? "twice_daily" : type,
-        },
-      )
+    subscribeForecast(conn, entityId, type, (rows) => {
+      if (resolved) return;
+      resolved = true;
+      clearTimeout(timeout);
+      const forecastArray = rows ?? [];
+      if (unsubscribe) {
+        unsubscribe()
+          .then(() => resolve(forecastArray))
+          .catch(() => resolve(forecastArray));
+      } else {
+        resolve(forecastArray);
+      }
+    })
       .then((unsubFn) => {
         unsubscribe = unsubFn;
+        if (resolved) return unsubFn().catch(() => {});
       })
       .catch((error) => {
         resolved = true;

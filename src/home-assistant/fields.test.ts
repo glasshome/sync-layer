@@ -310,3 +310,12 @@ describe("the typed view", () => {
     expect(live({})).toBeUndefined();
   });
 });
+
+test("a weather view reads a compass word as the wind's bearing", () => {
+  const wind = (wind_bearing: unknown) =>
+    homeAssistantAdapter.toEntityView(
+      raw("weather.home", "sunny", { wind_speed: 12, wind_speed_unit: "km/h", wind_bearing }),
+    ).wind;
+  expect(wind("NW")).toEqual({ speed: 12, bearing: 315, unit: "km/h" });
+  expect(wind("variable")).toEqual({ speed: 12, unit: "km/h" });
+});

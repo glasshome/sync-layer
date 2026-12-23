@@ -43,7 +43,7 @@ describe("readings", () => {
     const hourly = weatherForecastHourly(T + 20 * 60_000, ctx.world);
     expect(hourly).toHaveLength(24);
     expect(hourly[0]?.datetime).toBe(new Date(T).toISOString());
-    expect(hourly[0]?.temperature).toBe(w?.attributes.temperature);
+    expect<unknown>(hourly[0]?.temperature).toBe(w?.attributes.temperature);
   });
   test("household weather carries a 7-day forecast starting today", () => {
     const w = run(spec("weather", {}, { weather: "weather.home" }))["weather.home"];

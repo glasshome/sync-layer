@@ -4,13 +4,15 @@ import { installDataSource } from "../core/data-source";
 import { useForecast } from "../solid/hooks";
 import { setPrivilegedConn } from "../core/privileged-conn";
 import { resetStore, state } from "../core/store";
+import { homeAssistantSource } from "../home-assistant/source";
 import { forceResubscribeForecasts, resetForecastTracking, trackForecast } from "./track";
+import type { HassForecast } from "@glasshome/ha-types";
 import type { Condition } from "@glasshome/widget-contract";
 import type { WeatherForecast } from "./types";
 
 interface Sub {
   message: Record<string, unknown>;
-  push: (payload: { forecast: WeatherForecast[] | null }) => void;
+  push: (payload: { forecast: HassForecast[] | null }) => void;
   unsubbed: boolean;
 }
 
@@ -149,7 +151,7 @@ describe("useForecast", () => {
       forecast: [
         { datetime: "d1", temperature: 4, condition: "rainy", native_temperature: 5 },
         { datetime: "d2", condition: "volcanic" },
-      ] as unknown as WeatherForecast[],
+      ] as unknown as HassForecast[],
     });
     flush();
     expect(state.forecasts[W]?.forecasts.daily).toEqual([
@@ -165,4 +167,67 @@ describe("useForecast", () => {
     void forecast.native_temperature;
     expectTypeOf<WeatherForecast["condition"]>().toEqualTypeOf<Condition | undefined>();
   });
+});
+
+describe("a home whose weather offers day and night halves only", () => {
+  const halves: HassForecast[] = [
+    { datetime: "2026-12-23T06:00:00-05:00", temperature: 9, is_daytime: true },
+    { datetime: "2026-12-23T18:00:00-05:00", temperature: 2, is_daytime: false },
+  ];
+  const days = [{ datetime: "2026-12-23T06:00:00-05:00", temperature: 9, temp_low: 2 }];
+
+  function halvesOnlyConn() {
+    const conn = makeFakeConn();
+    return {
+      ...conn,
+      subscribeMessage<T>(callback: (m: T) => void, message: unknown) {
+        const { forecast_type } = message as { forecast_type: string };
+        if (forecast_type === "daily") return Promise.reject(new Error("not supported"));
+        return conn.subscribeMessage(callback, message);
+      },
+    };
+  }
+
+  test("a tracked daily forecast is built from the halves", async () => {
+    const conn = halvesOnlyConn();
+    setPrivilegedConn(conn);
+    const untrack = trackForecast(W, "daily");
+    await settle();
+    expect(conn.subs.map((s) => s.message.forecast_type)).toEqual(["twice_daily"]);
+    conn.subs[0]?.push({ forecast: halves });
+    flush();
+    expect(state.forecasts[W]?.forecasts).toEqual({ daily: days });
+    expect(state.forecasts[W]?.errors.daily).toBeNull();
+    untrack();
+  });
+
+  test("a fetched daily forecast is built from the halves and its subscription closed", async () => {
+    const conn = halvesOnlyConn();
+    setPrivilegedConn(conn);
+    const answer = homeAssistantSource.forecast(W, "daily");
+    await settle();
+    conn.subs[0]?.push({ forecast: halves });
+    expect(await answer).toEqual(days);
+    expect(conn.subs[0]?.unsubbed).toBe(true);
+  });
+
+  test("an hourly forecast that is refused stays refused", async () => {
+    setPrivilegedConn(makeFakeConn({ rejectSubscribe: true }));
+    await expect(homeAssistantSource.forecast(W, "hourly")).rejects.toThrow("boom");
+  });
+});
+
+test("a fetched forecast that answers before its subscription settles still closes it", async () => {
+  const conn = makeFakeConn();
+  setPrivilegedConn({
+    ...conn,
+    subscribeMessage<T>(callback: (m: T) => void, message: unknown) {
+      const subscribed = conn.subscribeMessage(callback, message);
+      conn.subs[0]?.push({ forecast: [] });
+      return subscribed;
+    },
+  });
+  expect(await homeAssistantSource.forecast(W, "hourly")).toEqual([]);
+  await settle();
+  expect(conn.subs[0]?.unsubbed).toBe(true);
 });

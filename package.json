@@ -78,7 +78,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@glasshome/ha-types": "0.2.0",
+    "@glasshome/ha-types": "0.3.0",
     "@types/bun": "^1.4.0",
     "fallow": "3.17.0",
     "fast-check": "4.10.2",
@@ -91,7 +91,7 @@
     "typescript": "^7.0.2"
   },
   "peerDependencies": {
-    "@glasshome/ha-types": "0.2.0",
+    "@glasshome/ha-types": "0.3.0",
     "solid-js": "^2.0.3"
   },
   "peerDependenciesMeta": {
