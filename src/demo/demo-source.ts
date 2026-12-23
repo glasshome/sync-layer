@@ -1,8 +1,12 @@
 // fallow-ignore-file circular-dependency -- the demo source reads the session this module owns; sim/history reads it too
+import type { HassForecast } from "@glasshome/ha-types";
+import type { Condition } from "@glasshome/widget-contract";
 import { trackCalendarEvents } from "../calendar/track";
 import type { DataSource } from "../core/data-source";
 import { state } from "../core/store";
 import type { EntityId } from "../core/types";
+import { decodeForecast } from "../core/wire";
+import { num } from "../home-assistant/attributes";
 import { isCondition } from "../home-assistant/forecast";
 import { trackHistoryLocally, untrackHistoryLocally } from "../history/query";
 import type { EntityHistoryState } from "../history/types";
@@ -37,68 +41,68 @@ const DEMO_RAIN_CHANCE: Record<string, number> = {
   exceptional: 40,
 };
 
-/**
- * In demo mode, derive forecasts from the entity's `forecast` attribute.
- * Hourly and daily are synthesised from the same source (daily entries
- * expanded into 24 hourly steps).
- */
-// fallow-ignore-next-line complexity -- moved unchanged from weather/fetch.ts
-function buildDemoForecast(entityId: EntityId, type: ForecastType): WeatherForecast[] {
-  const entity = state.entities[entityId];
-  const raw = (entity?.attributes?.forecast as WeatherForecast[] | undefined) ?? [];
-  if (raw.length === 0) return [];
+const rainChance = (condition: unknown): number => DEMO_RAIN_CHANCE[String(condition)] ?? 10;
 
-  if (type === "daily" || type === "twice_daily") {
-    return raw.map((d) => {
-      const chance = DEMO_RAIN_CHANCE[d.condition ?? ""] ?? 10;
-      const templow = (d as { templow?: number }).templow;
-      return {
-        ...d,
-        temp_high: d.temp_high ?? d.temperature,
-        temp_low: d.temp_low ?? templow,
-        precipitation_probability: d.precipitation_probability ?? chance,
-      };
-    });
-  }
+type AttributeRow = Record<string, unknown>;
 
-  const model = demoModel();
-  if (model?.deviceOf(entityId)?.kind === "weather") {
-    return weatherForecastHourly(model.nowMs, getWorld()).map((h) => ({
-      ...(h as unknown as WeatherForecast),
-      precipitation_probability: DEMO_RAIN_CHANCE[String(h.condition)] ?? 10,
-    }));
-  }
+const attributeRows = (entityId: EntityId): AttributeRow[] => {
+  const raw: unknown = state.entities[entityId]?.attributes?.forecast;
+  return Array.isArray(raw) ? raw : [];
+};
 
-  // Hourly: walk the next 24 hours from the top of this hour, blending today into tomorrow.
+const attributeDays = (rows: AttributeRow[]): AttributeRow[] =>
+  rows.map((d) => ({ precipitation_probability: rainChance(d.condition), ...d }));
+
+const modelHours = (nowMs: number): HassForecast[] =>
+  weatherForecastHourly(nowMs, getWorld()).map((h) => ({
+    ...h,
+    precipitation_probability: rainChance(h.condition),
+  }));
+
+const nightly = (condition: Condition, hour: number): Condition =>
+  condition === "sunny" && (hour < 6 || hour >= 21) ? "clear-night" : condition;
+
+/** The next 24 hours from the top of this hour, blending today into tomorrow. */
+function synthesizedHours(rows: AttributeRow[], entityState: string | undefined): HassForecast[] {
   const start = new Date();
   start.setMinutes(0, 0, 0);
-  const today = raw[0];
-  const tomorrow = raw[1] ?? today;
-  const tHi = today?.temperature ?? 18;
-  const tLo = (today as { templow?: number })?.templow ?? tHi - 5;
-  const tNext = tomorrow?.temperature ?? tHi;
-  const out: WeatherForecast[] = [];
-  for (let i = 0; i < 24; i++) {
-    const dt = new Date(start.getTime() + i * 60 * 60 * 1000);
-    const hour = dt.getHours();
+  const today = rows[0];
+  const tomorrow = rows[1] ?? today;
+  const high = num(today?.temperature) ?? 18;
+  const low = num(today?.templow) ?? high - 5;
+  const nextHigh = num(tomorrow?.temperature) ?? high;
+  return Array.from({ length: 24 }, (_, i): HassForecast => {
+    const at = new Date(start.getTime() + i * 60 * 60 * 1000);
+    const hour = at.getHours();
     const dayMix = i < 12 ? 0 : (i - 12) / 12;
-    const baseHi = tHi * (1 - dayMix) + tNext * dayMix;
+    const top = high * (1 - dayMix) + nextHigh * dayMix;
     const phase = ((hour - 6) / 24) * Math.PI * 2;
-    const swing = (baseHi - tLo) / 2;
-    const mid = (baseHi + tLo) / 2;
-    const source = i < 8 ? today : tomorrow;
-    const night = hour < 6 || hour >= 21;
-    const word = source?.condition ?? entity?.state;
+    const word = (i < 8 ? today : tomorrow)?.condition ?? entityState;
     const condition = isCondition(word) ? word : "cloudy";
-    out.push({
-      datetime: dt.toISOString(),
-      temperature: Math.round((mid + Math.sin(phase) * swing) * 10) / 10,
-      condition: night && condition === "sunny" ? "clear-night" : condition,
-      precipitation_probability: DEMO_RAIN_CHANCE[condition] ?? 10,
-    });
-  }
-  return out;
+    return {
+      datetime: at.toISOString(),
+      temperature: Math.round(((top + low) / 2 + (Math.sin(phase) * (top - low)) / 2) * 10) / 10,
+      condition: nightly(condition, hour),
+      precipitation_probability: rainChance(condition),
+    };
+  });
 }
+
+/** The rows a Home Assistant home would push, built from the entity's `forecast` attribute. */
+function buildDemoForecast(
+  entityId: EntityId,
+  type: ForecastType,
+): (HassForecast | AttributeRow)[] {
+  const rows = attributeRows(entityId);
+  if (rows.length === 0) return [];
+  if (type !== "hourly") return attributeDays(rows);
+  const model = demoModel();
+  if (model?.deviceOf(entityId)?.kind === "weather") return modelHours(model.nowMs);
+  return synthesizedHours(rows, state.entities[entityId]?.state);
+}
+
+const demoForecast = (entityId: EntityId, type: ForecastType): WeatherForecast[] =>
+  decodeForecast({ forecast: buildDemoForecast(entityId, type) }) ?? [];
 
 const history: DataSource["history"] = async (options) => {
   const { startTime, endTime, entityIds = [] } = options;
@@ -146,8 +150,7 @@ const statistics: DataSource["statistics"] = async (statisticIds, options) => {
   return result;
 };
 
-const forecast: DataSource["forecast"] = async (entityId, type) =>
-  buildDemoForecast(entityId, type);
+const forecast: DataSource["forecast"] = async (entityId, type) => demoForecast(entityId, type);
 
 const forecastTrackers = new Map<string, number>();
 
@@ -156,7 +159,7 @@ const trackForecast: DataSource["trackForecast"] = (entityId, type) => {
   const held = forecastTrackers.get(key) ?? 0;
   forecastTrackers.set(key, held + 1);
   if (held === 0)
-    queueMicrotask(() => writeForecast(entityId, type, buildDemoForecast(entityId, type), null));
+    queueMicrotask(() => writeForecast(entityId, type, demoForecast(entityId, type), null));
   let untracked = false;
   return () => {
     if (untracked) return;

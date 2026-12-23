@@ -31,3 +31,37 @@ test("a loaded demo answers history, statistics, forecasts and streams; unloadin
   );
   restore();
 });
+
+async function expectDays(entityId: string): Promise<void> {
+  const days = await fetchForecast(entityId, "daily");
+  expect(days.length).toBeGreaterThan(0);
+  for (const day of days) {
+    expect(day.temp_low).toBeNumber();
+    expect(day).not.toHaveProperty("templow");
+  }
+}
+
+async function expectHours(entityId: string): Promise<void> {
+  const hours = await fetchForecast(entityId, "hourly");
+  expect(hours).toHaveLength(24);
+  for (const hour of hours) {
+    expect(hour.temperature).toBeFinite();
+    expect(hour.precipitation_probability).toBeNumber();
+  }
+}
+
+test("the demo's days carry a low under the name a home serves", async () => {
+  await loadDemoHouse(PINNED);
+  await expectDays("weather.home");
+});
+
+test("every demo hour keeps a finite temperature", async () => {
+  await loadDemoHouse(PINNED);
+  await expectHours("weather.home");
+});
+
+test("a demo entity with its own forecast keeps the same rules", async () => {
+  await loadDemoHouse(PINNED);
+  await expectDays("weather.demo_rainy");
+  await expectHours("weather.demo_rainy");
+});
