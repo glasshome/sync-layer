@@ -10,7 +10,7 @@
         "zod": "^4.4.3",
       },
       "devDependencies": {
-        "@glasshome/ha-types": "0.2.0",
+        "@glasshome/ha-types": "0.3.0",
         "@types/bun": "^1.4.0",
         "fallow": "3.17.0",
         "fast-check": "4.10.2",
@@ -23,7 +23,7 @@
         "typescript": "^7.0.2",
       },
       "peerDependencies": {
-        "@glasshome/ha-types": "0.2.0",
+        "@glasshome/ha-types": "0.3.0",
         "solid-js": "^2.0.3",
       },
     },
@@ -49,7 +49,7 @@
 
     "@formatjs/icu-skeleton-parser": ["@formatjs/icu-skeleton-parser@2.1.12", "", {}, "sha512-ca7tZMLpfHX3sUD7hP6gE/qr6Iq89EDd3ZLeRhbsB7r0UD55DGJq+tmFLzrGrnx5StahUevQmQQVtbDRHsfDHA=="],
 
-    "@glasshome/ha-types": ["@glasshome/ha-types@0.2.0", "", {}, "sha512-HaN3op9lV/OZsnWbv4yW6MDzZxhjthqSXtFrUm86x12D1y4n0yz1C2j0b45KRs+4xMQrXMYuWvtOmecHlsmrlw=="],
+    "@glasshome/ha-types": ["@glasshome/ha-types@0.3.0", "", {}, "sha512-p2I/68R4L90UdZpqetRBC9/ru3sap3boalmj9lry3NszR9TDrdk2aIv1v1yRGQh1XeWQYcRfS6Pp+Xbg/a34Lg=="],
 
     "@glasshome/widget-contract": ["@glasshome/widget-contract@1.1.0", "", { "dependencies": { "@formatjs/icu-messageformat-parser": "3.5.22", "es-module-lexer": "^2.3.2", "semver": "^7.7.0", "zod": "^4.4.3" } }, "sha512-OBZkdvSD+xhlAhdf/wevx4/5btgEvMncvEdfl22WwPJJ0VP8GWvYvbdrXGhwRArlCIGH1VJvuxMebJydkvo/eQ=="],
 
