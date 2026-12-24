@@ -93,6 +93,7 @@ export function runHaBridgeWorker(scope: WorkerScope): void {
   let conn: Connection | null = null;
   const widgets = new Map<string, WidgetChannel>();
   const subs = new Map<number, () => void | Promise<void>>();
+  const asking = new Set<number>();
 
   const registry = new RegistryMirror();
 
@@ -101,6 +102,11 @@ export function runHaBridgeWorker(scope: WorkerScope): void {
   let heartbeat: TimerHandle | null = null;
 
   const post = (msg: WorkerToMain) => scope.postMessage(msg);
+
+  function endAsking(): void {
+    for (const id of asking) post({ k: "sub_end", id, error: "Connection lost" });
+    asking.clear();
+  }
 
   // ---- registry mirror (for target expansion) ----
 
@@ -285,6 +291,8 @@ export function runHaBridgeWorker(scope: WorkerScope): void {
       startHeartbeat(conn as Connection);
       post({ k: "conn", state: "connected" });
       loadRegistryMirror(conn as Connection).catch(() => {});
+      // The client never settles one refused on the resend, and the page asks again on this signal.
+      endAsking();
       if (everReady) post({ k: "ready_after_reconnect" });
       everReady = true;
     });
@@ -346,15 +354,18 @@ export function runHaBridgeWorker(scope: WorkerScope): void {
               post({ k: "sub_end", id: msg.id, error: "Malformed message" });
               return;
             }
+            asking.add(msg.id);
             unsub = await conn.subscribeMessage(forward, msg.message);
+            if (!asking.delete(msg.id)) {
+              await unsub();
+              return;
+            }
+            post({ k: "sub_ok", id: msg.id });
           }
           subs.set(msg.id, unsub);
         } catch (err) {
-          post({
-            k: "sub_end",
-            id: msg.id,
-            error: errText(err),
-          });
+          if (msg.kind === "message" && !asking.delete(msg.id)) return;
+          post({ k: "sub_end", id: msg.id, error: errText(err) });
         }
         break;
       }
@@ -384,6 +395,7 @@ export function runHaBridgeWorker(scope: WorkerScope): void {
 
       case "disconnect":
         stopHeartbeat();
+        endAsking();
         conn?.close();
         conn = null;
         post({ k: "conn", state: "disconnected" });

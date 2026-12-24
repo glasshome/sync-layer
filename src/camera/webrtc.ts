@@ -62,9 +62,11 @@ export function startWebRtcSession(
   return new Promise((resolve, reject) => {
     const session: WebRtcSession = { sessionId: null, unsubscribe: null };
     let answered = false;
+    let failed = false;
 
     const timeout = setTimeout(() => {
       if (!answered) {
+        failed = true;
         session.unsubscribe?.().catch(logUnsubscribeError);
         reject(new Error("WebRTC offer timed out"));
       }
@@ -93,6 +95,7 @@ export function startWebRtcSession(
               break;
 
             case "error":
+              failed = true;
               clearTimeout(timeout);
               session.unsubscribe?.().catch(logUnsubscribeError);
               reject(new Error(event.message || event.code || "WebRTC offer failed"));
@@ -107,6 +110,7 @@ export function startWebRtcSession(
       )
       .then((unsub) => {
         session.unsubscribe = unsub;
+        if (failed) unsub().catch(logUnsubscribeError);
       })
       .catch((err) => {
         clearTimeout(timeout);

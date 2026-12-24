@@ -47,6 +47,8 @@ export type WorkerToMain =
   | { k: "ready_after_reconnect" }
   | { k: "result"; id: number; ok: boolean; result?: unknown; error?: string }
   | { k: "event"; id: number; payload: unknown }
+  /** Home Assistant accepted the subscription; `sub_end` is its refusal, or a link lost before it answered. */
+  | { k: "sub_ok"; id: number }
   | { k: "sub_end"; id: number; error?: string }
   | {
       k: "denial";
