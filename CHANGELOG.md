@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.2](https://github.com/glasshome/sync-layer/compare/v1.1.1...v1.1.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **bridge:** a subscription Home Assistant refuses rejects, so a US National Weather Service home gets its days ([3196ab6](https://github.com/glasshome/sync-layer/commit/3196ab69889ff2b5713d2a70cff53e9bcd01b36c))
+* **bridge:** nothing waits on a bridge that is gone, and a late subscription closes itself ([3914eb0](https://github.com/glasshome/sync-layer/commit/3914eb0af99f1703f2d28a5e66873c0172411be9))
+
 ## [1.1.1](https://github.com/glasshome/sync-layer/compare/v1.1.0...v1.1.1) (2026-12-23)
 
 
