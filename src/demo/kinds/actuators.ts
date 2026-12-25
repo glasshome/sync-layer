@@ -1,6 +1,6 @@
-import { DEMO_ALBUM_COVER } from "../demo-album-cover";
 import { energyEntityValue, formatEnergyState, simulateEnergy } from "../energy-sim";
 import { outdoorTempC } from "../world/world";
+import { mediaPlayer } from "./media-player";
 import { entityIdFor } from "./types";
 import type {
   DeviceKind,
@@ -748,127 +748,6 @@ const waterHeater: DeviceKind = {
     };
   },
   handles: ["set_temperature", "set_operation_mode", "set_away_mode"],
-};
-
-// ============================================
-// media_player
-// ============================================
-
-interface MediaPlayerParams {
-  sources?: string[];
-  tracks: { title: string; artist: string }[];
-}
-
-interface MediaPlayerState {
-  playing: boolean;
-  trackIndex: number;
-  volume: number;
-  muted: boolean;
-  source?: string;
-  positionSec: number;
-  positionUpdatedMs: number;
-}
-
-const MEDIA_DURATION_SEC = 180;
-const MEDIA_SUPPORTED_FEATURES = 152509;
-
-function skipMediaTrack(
-  s: MediaPlayerState,
-  nowMs: number,
-  trackCount: number,
-  delta: number,
-): MediaPlayerState {
-  return {
-    ...s,
-    trackIndex: (s.trackIndex + delta + trackCount) % trackCount,
-    positionSec: 0,
-    positionUpdatedMs: nowMs,
-  };
-}
-
-const mediaPlayer: DeviceKind = {
-  entities(device) {
-    return [
-      {
-        entityId: entityIdFor("media_player", device, "media_player"),
-        name: device.name,
-        supportedFeatures: MEDIA_SUPPORTED_FEATURES,
-        primary: true,
-      },
-    ];
-  },
-  apply(state, event, device, ctx) {
-    const p = device.params as unknown as MediaPlayerParams;
-    const s = (state as MediaPlayerState | undefined) ?? {
-      playing: false,
-      trackIndex: 0,
-      volume: 0.4,
-      muted: false,
-      source: p.sources?.[0],
-      positionSec: 0,
-      positionUpdatedMs: ctx.nowMs,
-    };
-    if (event.type === "tick") {
-      if (!s.playing) return s;
-      const elapsedSec = s.positionSec + event.dtMs / 1000;
-      const skipped = Math.floor(elapsedSec / MEDIA_DURATION_SEC);
-      const positionSec = elapsedSec - skipped * MEDIA_DURATION_SEC;
-      const trackIndex = (s.trackIndex + skipped) % p.tracks.length;
-      return { ...s, positionSec, trackIndex, positionUpdatedMs: ctx.nowMs };
-    }
-    if (event.type !== "call") return s;
-    const data = event.data;
-    switch (event.service) {
-      case "media_play_pause":
-        return { ...s, playing: !s.playing };
-      case "media_play":
-        return { ...s, playing: true };
-      case "media_pause":
-        return { ...s, playing: false };
-      case "media_next_track":
-        return skipMediaTrack(s, ctx.nowMs, p.tracks.length, 1);
-      case "media_previous_track":
-        return skipMediaTrack(s, ctx.nowMs, p.tracks.length, -1);
-      case "volume_set":
-        return data.volume_level != null ? { ...s, volume: Number(data.volume_level) } : s;
-      case "select_source":
-        return typeof data.source === "string" ? { ...s, source: data.source } : s;
-      default:
-        return s;
-    }
-  },
-  project(state, device) {
-    const s = state as MediaPlayerState;
-    const p = device.params as unknown as MediaPlayerParams;
-    const id = entityIdFor("media_player", device, "media_player");
-    const track = p.tracks[s.trackIndex] ?? p.tracks[0];
-    const attributes: Record<string, unknown> = {
-      media_title: track?.title,
-      media_artist: track?.artist,
-      media_content_type: "music",
-      entity_picture: DEMO_ALBUM_COVER,
-      volume_level: s.volume,
-      is_volume_muted: s.muted,
-      media_duration: MEDIA_DURATION_SEC,
-      media_position: roundInt(s.positionSec),
-      media_position_updated_at: new Date(s.positionUpdatedMs).toISOString(),
-      supported_features: MEDIA_SUPPORTED_FEATURES,
-    };
-    if (p.sources) {
-      attributes.source_list = p.sources;
-      attributes.source = s.source ?? p.sources[0];
-    }
-    return { [id]: { state: s.playing ? "playing" : "paused", attributes } };
-  },
-  handles: [
-    "media_play_pause",
-    "media_play",
-    "media_pause",
-    "media_next_track",
-    "media_previous_track",
-    "volume_set",
-    "select_source",
-  ],
 };
 
 // ============================================

@@ -7,7 +7,8 @@ import type { HassEntity } from "../core/types";
 import type { SunReading } from "../home/daylight";
 import { sunReading } from "./fields";
 import { kindOf, readState } from "./reading";
-import { type ViewFacts, toEntityView } from "./view";
+import type { ViewFacts } from "./abilities";
+import { toEntityView } from "./view";
 
 export { stateAttribute } from "./fields";
 

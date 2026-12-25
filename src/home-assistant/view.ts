@@ -1,12 +1,13 @@
 import { DEVICE_CLASSES, type Kind } from "@glasshome/widget-contract";
 import type { EntityView, KindEntityView, OtherEntityView, RawEntityView } from "../core/types";
-import { abilitiesOf } from "./abilities";
-import { bearing, type Attributes, defined, flag, kelvinOf, num, text, texts } from "./attributes";
+import { abilitiesOf, type ViewFacts } from "./abilities";
+import { bearing, type Attributes, defined, flag, kelvinOf, num, text } from "./attributes";
 import { hassMediaUrl } from "./media-url";
+import { groupOf } from "./player-links";
 import { isOn, kindOf, readState } from "./reading";
 
 type Fields = Partial<KindEntityView<Kind>>;
-type Reader = (a: Attributes, state: string | null) => Fields;
+type Reader = (a: Attributes, state: string | null, id: string) => Fields;
 
 const BRIGHTNESS_FULL = 255;
 
@@ -79,6 +80,14 @@ const opening =
       open: state === null ? undefined : state !== "closed",
     });
 
+const PACKAGE_ID = /^[a-z]\w*(\.\w+)+$/;
+/** What Cast calls a stream no app put on. */
+const NO_APP = "Default Media Receiver";
+
+/** Android players report an app's package id, as app or as source, until they know its name. */
+const named = (word: string | undefined) =>
+  !word || word === NO_APP || PACKAGE_ID.test(word) ? undefined : word;
+
 function mediaOf(a: Attributes): EntityView["media"] {
   const at = text(a.media_position_updated_at);
   const media = defined({
@@ -92,7 +101,7 @@ function mediaOf(a: Attributes): EntityView["media"] {
   return Object.keys(media).length > 0 ? media : undefined;
 }
 
-const mediaPlayer: Reader = (a, state) => {
+const mediaPlayer: Reader = (a, state, id) => {
   const volume = num(a.volume_level);
   return defined({
     volume: volume === undefined ? undefined : Math.round(volume * 100),
@@ -102,7 +111,8 @@ const mediaPlayer: Reader = (a, state) => {
     repeat: text(a.repeat),
     soundMode: text(a.sound_mode),
     source: text(a.source),
-    members: texts(a.group_members),
+    playsFrom: named(text(a.app_name)) ?? named(text(a.source)),
+    members: a.group_members === undefined ? undefined : groupOf(id, a),
     media: mediaOf(a),
   });
 };
@@ -197,9 +207,6 @@ function addLoadables(
   });
 }
 
-/** What the home knows beside the entity's own records, read only for the kinds that use it. */
-export type ViewFacts = { fahrenheit?: boolean };
-
 const NO_COMMANDS = Object.freeze({});
 
 function baseOf(raw: RawEntityView) {
@@ -257,13 +264,8 @@ export function toEntityView(raw: RawEntityView, home: ViewFacts = {}): EntityVi
     state: reading,
     on: isOn(kind, reading, base.reach) || (raw.domain !== kind && reading === "on"),
     deviceClass: deviceClassOf(kind, raw.deviceClass) as KindEntityView<Kind>["deviceClass"],
-    ...(Object.hasOwn(READERS, kind) ? READERS[kind]?.(a, reading) : undefined),
-    ...abilitiesOf(
-      kind,
-      a,
-      raw.supportedFeatures ?? num(a.supported_features) ?? 0,
-      home.fahrenheit ?? false,
-    ),
+    ...(Object.hasOwn(READERS, kind) ? READERS[kind]?.(a, reading, raw.id) : undefined),
+    ...abilitiesOf(kind, a, raw.supportedFeatures ?? num(a.supported_features) ?? 0, home),
   };
   finish(view, kind, raw);
   return view as EntityView;

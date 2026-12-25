@@ -1,4 +1,5 @@
 import { type CapabilityGrant, type Command, COMMANDS, isKind } from "@glasshome/widget-contract";
+import { isIds } from "../commands/entities";
 import type { CommandFacts, EntityCommandRpc } from "../commands/types";
 import { type CommandVerdict, enforceCommand, type ServiceCallShape } from "./enforcement";
 import type { WidgetCommandRequest, WidgetPortRequest, WidgetServiceResult } from "./protocol";
@@ -7,15 +8,16 @@ export function isCommandRequest(request: WidgetPortRequest): request is WidgetC
   return typeof request === "object" && request !== null && "rpc" in request;
 }
 
-const isIds = (v: unknown): v is string[] =>
-  Array.isArray(v) && v.every((id) => typeof id === "string");
+const isGroups = (raw: unknown): raw is Record<string, string[]> =>
+  typeof raw === "object" && raw !== null && Object.values(raw).every(isIds);
 
 function factsOf(raw: unknown): CommandFacts | undefined {
   if (typeof raw !== "object" || raw === null) return undefined;
-  const { steppedTilt, stopsTilt } = raw as Record<string, unknown>;
+  const { steppedTilt, stopsTilt, groups } = raw as Record<string, unknown>;
   return {
     ...(isIds(steppedTilt) && { steppedTilt }),
     ...(isIds(stopsTilt) && { stopsTilt }),
+    ...(isGroups(groups) && { groups }),
   };
 }
 

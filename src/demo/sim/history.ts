@@ -1,5 +1,5 @@
 import { MAX_HISTORY_POINTS } from "../../history/points";
-import { applyVisitorHolds, demoCallLog, demoModel, demoReplayModel } from "../demo-provider";
+import { applyVisitorHolds, demoCallLog, demoModel, demoReplayModel } from "../demo-session";
 import type { DemoModel } from "./model";
 
 export interface DemoEntityHistoryPoint {

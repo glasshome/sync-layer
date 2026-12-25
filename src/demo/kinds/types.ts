@@ -52,7 +52,7 @@ export interface DeviceKind<P = Record<string, unknown>, S = unknown> {
   entities(device: DeviceSpec<P>): EntitySeed[];
   apply(state: S | undefined, event: SimEvent, device: DeviceSpec<P>, ctx: SimContext): S;
   project(state: S, device: DeviceSpec<P>, ctx: SimContext): Record<string, Projection>;
-  effects?(state: S, event: SimEvent, device: DeviceSpec<P>): ServiceCall[];
+  effects?(state: S, event: SimEvent, device: DeviceSpec<P>, before?: S): ServiceCall[];
   powerW?(state: S): number;
   publishMs?: number;
   handles?: readonly string[];

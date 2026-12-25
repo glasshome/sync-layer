@@ -1,4 +1,3 @@
-// fallow-ignore-file circular-dependency -- the demo source reads the session this module owns; sim/history reads it too
 import type { HassForecast } from "@glasshome/ha-types";
 import type { Condition } from "@glasshome/widget-contract";
 import { trackCalendarEvents } from "../calendar/track";
@@ -14,7 +13,7 @@ import type { StatisticValue } from "../history/statistics";
 import { writeForecast } from "../weather/track";
 import type { ForecastType, WeatherForecast } from "../weather/types";
 import { demoAssetUrl } from "./assets";
-import { applyDemoServiceCall, demoModel, demoTimeMap } from "./demo-provider";
+import { applyDemoServiceCall, demoModel, demoTimeMap } from "./demo-session";
 import { isEnergyEntity, synthesizeEnergyHistory, synthesizeEnergyStatistics } from "./energy-sim";
 import { weatherForecastHourly } from "./kinds/readings";
 import { numericSensorStatistics } from "./sensor-history";
