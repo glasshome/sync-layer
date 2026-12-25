@@ -1,4 +1,5 @@
 import { type CapabilityGrant, matchesCapability } from "@glasshome/widget-contract";
+import { commandEntities } from "../commands/entities";
 import type { EntityCommandRpc } from "../commands/types";
 import { homeAssistantAdapter } from "../home-assistant";
 import { type HomeIndex, namedEntities, TARGET_KEYS } from "../home-assistant/entity-refs";
@@ -327,13 +328,10 @@ export type CommandVerdict =
   | { allowed: true; entityIds: string[]; calls: readonly ServiceCallShape[] }
   | { allowed: false; entityIds: string[]; refusal: "refused" | "unsupported"; message: string };
 
-/** One predicate for every command: each entity is of the command's kind, and a grant covers the word on them. */
-export function grantsCommand(
-  caps: readonly CapabilityGrant[],
-  rpc: Pick<EntityCommandRpc, "kind" | "command" | "entityIds">,
-): boolean {
-  const entityIds = [...rpc.entityIds];
-  if (entityIds.length === 0) return false;
+/** One predicate for every command: each entity it acts on is of the command's kind, and a grant covers the word on them. */
+export function grantsCommand(caps: readonly CapabilityGrant[], rpc: EntityCommandRpc): boolean {
+  if (rpc.entityIds.length === 0) return false;
+  const entityIds = commandEntities(rpc);
   if (entityIds.some((id) => homeAssistantAdapter.kindOf(id) !== rpc.kind)) return false;
   return matchesCapability(caps, { domain: rpc.kind, service: rpc.command, entityIds });
 }
@@ -346,7 +344,7 @@ export function enforceCommand(
   caps: readonly CapabilityGrant[],
   rpc: EntityCommandRpc,
 ): CommandVerdict {
-  const entityIds = [...rpc.entityIds];
+  const entityIds = commandEntities(rpc);
   const refused = (why: string): CommandVerdict => ({
     allowed: false,
     entityIds,

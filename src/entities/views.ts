@@ -1,3 +1,4 @@
+import type { Kind } from "@glasshome/widget-contract";
 import { deep } from "solid-js";
 import { deepEqual } from "../core/equal";
 import { state } from "../core/store";
@@ -5,7 +6,9 @@ import type { AreaId, EntityId, EntityView, HassEntity, RawEntityView } from "..
 import type { WidgetEntityRow } from "../home-assistant/widget-registry";
 import { rawEntityViewOf } from "../home-assistant/fields";
 import { homeAssistantAdapter } from "../home-assistant";
-import { toEntityView, type ViewFacts } from "../home-assistant/view";
+import type { ViewFacts } from "../home-assistant/abilities";
+import { toEntityView } from "../home-assistant/view";
+import { linkablePlayers } from "./player-links";
 
 const rawViews = new WeakMap<EntityView, () => RawEntityView>();
 
@@ -15,13 +18,20 @@ function areaIdOf(registry: WidgetEntityRow | undefined): AreaId | null {
   return state.devices[registry.device_id]?.area_id ?? null;
 }
 
-const SETPOINT_IN_DEGREES = new Set(["climate", "water_heater"]);
+const homeUnit = (): ViewFacts => ({
+  fahrenheit: state.config?.unit_system?.temperature?.includes("F") ?? false,
+});
 
-/** Only a thermostat's step reads the home's unit, so no other view tracks the home's config. */
+const FACTS: { readonly [K in Kind]?: (id: EntityId) => ViewFacts } = {
+  climate: homeUnit,
+  water_heater: homeUnit,
+  media_player: (id) => ({ players: linkablePlayers(id) }),
+};
+
+/** Only the kinds that use a home fact read it, so no other view tracks the records behind it. */
 function viewFactsOf(raw: RawEntityView): ViewFacts {
   const kind = homeAssistantAdapter.kindOf(raw.id);
-  if (kind === undefined || !SETPOINT_IN_DEGREES.has(kind)) return {};
-  return { fahrenheit: state.config?.unit_system?.temperature?.includes("F") ?? false };
+  return (kind && FACTS[kind]?.(raw.id)) ?? {};
 }
 
 function viewOf(raw: RawEntityView, later: () => RawEntityView = () => raw): EntityView {

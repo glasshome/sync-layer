@@ -5,15 +5,18 @@ import {
   type Kind,
   type KindsOf,
 } from "@glasshome/widget-contract";
+import { commandEntities, isIds } from "../commands/entities";
 import type { EntityCommandRpc } from "../commands/types";
 import type { ServiceCallShape } from "../worker/enforcement";
 
 interface Lowered {
   service: string;
   data?: Record<string, unknown>;
+  /** The targets this call is for, when that is not all of them. */
+  ids?: readonly string[];
 }
 
-type Lowering = (value: unknown) => Lowered | undefined;
+type Lowering = (value: unknown, rpc: EntityCommandRpc) => Lowered | readonly Lowered[] | undefined;
 
 const MAX_TEXT = 255;
 const MIN_KELVIN = 1_000;
@@ -91,6 +94,59 @@ const arm: Lowering = (v) => {
   return isText(v.code) ? call(service, { code: v.code }) : undefined;
 };
 
+/** One call per set of targets; a set without a form for the value fails the whole command. */
+function perSet(
+  ...sets: readonly (readonly [ids: readonly string[], lowered: Lowered | undefined])[]
+): readonly Lowered[] | undefined {
+  const calls: Lowered[] = [];
+  for (const [ids, lowered] of sets) {
+    if (ids.length === 0) continue;
+    if (!lowered) return undefined;
+    calls.push({ ...lowered, ids });
+  }
+  return calls;
+}
+
+/** A cover whose slats only open and close takes the two ends. */
+const tilt: Lowering = (v, { entityIds, facts }) => {
+  const stepped = entityIds.filter((id) => facts?.steppedTilt?.includes(id));
+  return perSet(
+    [
+      entityIds.filter((id) => !stepped.includes(id)),
+      isPercent(v) ? call("set_cover_tilt_position", { tilt_position: v }) : undefined,
+    ],
+    [stepped, v === 0 ? call("close_cover_tilt") : v === 100 ? call("open_cover_tilt") : undefined],
+  );
+};
+
+/** A stop also stops slats that can stop. */
+const stopCover: Lowering = (_, { entityIds, facts }) =>
+  perSet(
+    [entityIds, call("stop_cover")],
+    [entityIds.filter((id) => facts?.stopsTilt?.includes(id)), call("stop_cover_tilt")],
+  );
+
+/** Who is named plays together with the first target, and who is not leaves; with nobody named, the targets leave. */
+const members: Lowering = (v, { entityIds, facts }) => {
+  const [asked] = entityIds;
+  if (!isIds(v) || asked === undefined) return undefined;
+  const groupOf = (id: string) => facts?.groups?.[id] ?? [id];
+  // One call each, since a player leaves the group as the last one left it.
+  const leave = (ids: readonly string[]) => ids.map((id) => ({ ...call("unjoin"), ids: [id] }));
+  if (v.length === 0) return leave(entityIds.filter((id) => groupOf(id).length > 1));
+  const group = groupOf(asked);
+  const wanted = [...new Set([...entityIds, ...v])];
+  const dropped = leave(group.filter((id) => !wanted.includes(id)));
+  if (wanted.every((id) => group.includes(id))) return dropped;
+  const join = (leader: string): Lowered => ({
+    ...call("join", { group_members: wanted.filter((id) => id !== leader) }),
+    ids: [leader],
+  });
+  const leader = wanted.find((id) => id === group[0]);
+  // A follower without its leader starts a group of its own, and the old one plays on.
+  return leader === undefined ? [...leave([asked]), join(asked)] : [join(leader), ...dropped];
+};
+
 const LOWERING = {
   power: {
     light: power,
@@ -108,12 +164,12 @@ const LOWERING = {
     cover: either("open_cover", "close_cover"),
     valve: either("open_valve", "close_valve"),
   },
-  stop: { cover: bare("stop_cover"), valve: bare("stop_valve") },
+  stop: { cover: stopCover, valve: bare("stop_valve") },
   position: {
     cover: numberTo("set_cover_position", "position", isPercent),
     valve: numberTo("set_valve_position", "position", isPercent),
   },
-  tilt: { cover: numberTo("set_cover_tilt_position", "tilt_position", isPercent) },
+  tilt: { cover: tilt },
   level: {
     light: (v) =>
       !isPercent(v)
@@ -141,6 +197,7 @@ const LOWERING = {
   shuffle: { media_player: booleanTo("shuffle_set", "shuffle") },
   repeat: { media_player: optionTo("repeat_set", "repeat", COMMANDS.repeat.options) },
   soundMode: { media_player: textTo("select_sound_mode", "sound_mode") },
+  members: { media_player: members },
   setpoint: {
     climate: temperature,
     water_heater: numberTo("set_temperature", "temperature"),
@@ -184,38 +241,6 @@ function rowFor(command: string, kind: string): Lowering | undefined {
   return Object.hasOwn(rows, kind) ? rows[kind] : undefined;
 }
 
-const steppedTilt: Lowering = (v) =>
-  v === 0 ? call("close_cover_tilt") : v === 100 ? call("open_cover_tilt") : undefined;
-
-/** The lowered forms of one command: a cover whose slats only open and close takes the stepped form, and a stop also stops slats that can stop. */
-function partsOf(
-  rpc: EntityCommandRpc,
-  row: Lowering,
-): { ids: readonly string[]; lowered: Lowered }[] | undefined {
-  const facts = rpc.facts ?? {};
-  const isIn = (list: readonly string[] | undefined) => (id: string) => list?.includes(id) ?? false;
-  const stepped = rpc.command === "tilt" ? rpc.entityIds.filter(isIn(facts.steppedTilt)) : [];
-  const rest = rpc.entityIds.filter((id) => !stepped.includes(id));
-  const groups: { ids: readonly string[]; lower: Lowering }[] = [
-    { ids: rest, lower: row },
-    { ids: stepped, lower: steppedTilt },
-  ];
-  if (rpc.command === "stop" && rpc.kind === "cover") {
-    groups.push({
-      ids: rpc.entityIds.filter(isIn(facts.stopsTilt)),
-      lower: bare("stop_cover_tilt"),
-    });
-  }
-  const parts: { ids: readonly string[]; lowered: Lowered }[] = [];
-  for (const { ids, lower } of groups) {
-    if (ids.length === 0) continue;
-    const lowered = lower(rpc.value);
-    if (!lowered) return undefined;
-    parts.push({ ids, lowered });
-  }
-  return parts;
-}
-
 function byPrefix(ids: readonly string[]): Map<string, string[]> {
   const groups = new Map<string, string[]>();
   for (const id of ids) {
@@ -234,14 +259,14 @@ export function lowerCommand(
 ): readonly ServiceCallShape[] | typeof UNSUPPORTED {
   const row = rowFor(rpc.command, rpc.kind);
   if (!row || rpc.entityIds.length === 0) return UNSUPPORTED;
-  if (rpc.entityIds.some((id) => kindOf(id) !== rpc.kind)) return UNSUPPORTED;
-  const parts = partsOf(rpc, row);
-  if (!parts) return UNSUPPORTED;
-  return parts.flatMap(({ ids, lowered }) =>
+  if (commandEntities(rpc).some((id) => kindOf(id) !== rpc.kind)) return UNSUPPORTED;
+  const lowered = row(rpc.value, rpc);
+  if (!lowered) return UNSUPPORTED;
+  return [lowered].flat().flatMap(({ service, data, ids = rpc.entityIds }) =>
     [...byPrefix(ids)].map(([domain, held]) => ({
       domain,
-      service: lowered.service,
-      ...(lowered.data ? { data: { ...lowered.data } } : {}),
+      service,
+      ...(data ? { data: { ...data } } : {}),
       target: { entity_id: held },
     })),
   );

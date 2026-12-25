@@ -8,6 +8,13 @@ export type Abilities = {
   range: Partial<Record<Command, CommandRange>>;
 };
 
+/** What the home knows beside the entity's own records, read only for the kinds that use it. */
+export type ViewFacts = {
+  fahrenheit?: boolean;
+  /** The players a player can play together with, itself included. */
+  players?: readonly string[];
+};
+
 const PERCENT: CommandRange = Object.freeze({ min: 0, max: 100, step: 1 });
 const COLOR_MODES = ["hs", "xy", "rgb", "rgbw", "rgbww"];
 
@@ -75,10 +82,10 @@ function fan(a: Attributes, features: number): Abilities {
 const CLIMATE = { target: 1, targetRange: 2, fanMode: 8, preset: 16, off: 128, on: 256 } as const;
 
 /** Home Assistant's step when an entity names none: a whole degree in a Fahrenheit home, else a half. */
-const setpointStep = (a: Attributes, fahrenheit: boolean) =>
+const setpointStep = (a: Attributes, { fahrenheit }: ViewFacts) =>
   num(a.target_temp_step) ?? (fahrenheit ? 1 : 0.5);
 
-function climate(a: Attributes, features: number, fahrenheit: boolean): Abilities {
+function climate(a: Attributes, features: number, home: ViewFacts): Abilities {
   const modes = texts(a.hvac_modes);
   return {
     can: {
@@ -89,13 +96,13 @@ function climate(a: Attributes, features: number, fahrenheit: boolean): Abilitie
       fanMode: hasBit(features, CLIMATE.fanMode),
     },
     options: compact({ mode: modes, preset: texts(a.preset_modes), fanMode: texts(a.fan_modes) }),
-    range: compact({ setpoint: span(a.min_temp, a.max_temp, setpointStep(a, fahrenheit)) }),
+    range: compact({ setpoint: span(a.min_temp, a.max_temp, setpointStep(a, home)) }),
   };
 }
 
 const WATER_HEATER = { target: 1, mode: 2, power: 8 } as const;
 
-function waterHeater(a: Attributes, features: number, fahrenheit: boolean): Abilities {
+function waterHeater(a: Attributes, features: number, home: ViewFacts): Abilities {
   return {
     can: {
       power: hasBit(features, WATER_HEATER.power),
@@ -103,7 +110,7 @@ function waterHeater(a: Attributes, features: number, fahrenheit: boolean): Abil
       mode: hasBit(features, WATER_HEATER.mode),
     },
     options: compact({ mode: texts(a.operation_list) }),
-    range: compact({ setpoint: span(a.min_temp, a.max_temp, setpointStep(a, fahrenheit)) }),
+    range: compact({ setpoint: span(a.min_temp, a.max_temp, setpointStep(a, home)) }),
   };
 }
 
@@ -178,9 +185,13 @@ const PLAYER = {
   shuffle: 32768,
   soundMode: 65536,
   repeat: 262144,
+  grouping: 524288,
 } as const;
 
-function mediaPlayer(a: Attributes, features: number): Abilities {
+/** Whether a player with these features can play together with others. */
+export const canLink = (features: number): boolean => hasBit(features, PLAYER.grouping);
+
+function mediaPlayer(a: Attributes, features: number, { players }: ViewFacts): Abilities {
   const has = (bit: number) => hasBit(features, bit);
   const repeat = has(PLAYER.repeat);
   const duration = has(PLAYER.seek) ? num(a.media_duration) : undefined;
@@ -197,11 +208,13 @@ function mediaPlayer(a: Attributes, features: number): Abilities {
       shuffle: has(PLAYER.shuffle),
       repeat,
       soundMode: has(PLAYER.soundMode),
+      members: canLink(features),
     },
     options: compact({
       source: has(PLAYER.source) ? texts(a.source_list) : undefined,
       soundMode: has(PLAYER.soundMode) ? texts(a.sound_mode_list) : undefined,
       repeat: repeat ? COMMANDS.repeat.options : undefined,
+      members: canLink(features) ? players : undefined,
     }),
     range: compact({
       volume: has(PLAYER.volume) ? PERCENT : undefined,
@@ -212,7 +225,7 @@ function mediaPlayer(a: Attributes, features: number): Abilities {
 
 const NONE: Abilities = Object.freeze({ can: {}, options: {}, range: {} });
 
-type Reader = (a: Attributes, features: number, fahrenheit: boolean) => Abilities;
+type Reader = (a: Attributes, features: number, home: ViewFacts) => Abilities;
 
 const only =
   (command: Command): Reader =>
@@ -251,8 +264,8 @@ export function abilitiesOf(
   kind: Kind,
   a: Attributes,
   features: number,
-  fahrenheit: boolean,
+  home: ViewFacts,
 ): Abilities {
   const read = Object.hasOwn(ABILITIES, kind) ? ABILITIES[kind] : undefined;
-  return read?.(a, features, fahrenheit) ?? NONE;
+  return read?.(a, features, home) ?? NONE;
 }
