@@ -4,16 +4,8 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { flush } from "solid-js";
 import { state } from "../core/store";
 import { extractDomain } from "../core/types";
-import {
-  advanceDemoTo,
-  applyDemoServiceCall,
-  demoCallLog,
-  demoModel,
-  loadDemoHouse,
-  parseDemoOverrides,
-  resetDemo,
-  unloadDemoData,
-} from "./demo-provider";
+import { loadDemoHouse, parseDemoOverrides, resetDemo, unloadDemoData } from "./demo-provider";
+import { advanceDemoTo, applyDemoServiceCall, demoCallLog, demoModel } from "./demo-session";
 import { KINDS } from "./kinds";
 import { localTime } from "./world/local-time";
 

@@ -1,3 +1,4 @@
+import { nightDrive, slowWater, sundayMorning } from "../demo-pictures";
 import type { WEATHER_FIXTURES } from "../kinds/readings";
 import type { DeviceSpec, KindName } from "../kinds/types";
 import type { HouseRoom } from "./house";
@@ -89,10 +90,37 @@ function definedOnly(o: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 }
 
-const DEFAULT_TRACKS = [
-  { title: "Lo-fi Beats", artist: "Chill Station" },
-  { title: "Sunday Morning", artist: "Maroon Coast" },
-  { title: "Night Drive", artist: "Neon Avenue" },
+interface DemoTrack {
+  title: string;
+  artist?: string;
+  album?: string;
+  cover?: string;
+  seconds?: number;
+}
+
+const DEFAULT_TRACKS: DemoTrack[] = [
+  { title: "Lo-fi Beats", artist: "Chill Station", album: "Late Study", seconds: 164 },
+  {
+    title: "Sunday Morning",
+    artist: "Maroon Coast",
+    album: "Sunday Morning",
+    cover: sundayMorning,
+    seconds: 212,
+  },
+  {
+    title: "Night Drive",
+    artist: "Neon Avenue",
+    album: "Night Drive",
+    cover: nightDrive,
+    seconds: 247,
+  },
+  {
+    title: "The Long Way Home Through the Forest",
+    artist: "Northlight Ensemble and the Harbour Choir",
+    album: "Slow Water",
+    cover: slowWater,
+    seconds: 431,
+  },
 ];
 
 function titleCase(text: string): string {
@@ -279,12 +307,22 @@ export function inRoom(roomId: string | null) {
       ),
     mediaPlayer: (
       name: string,
-      opts: BuildOpts & { sources?: string[]; tracks?: { title: string; artist: string }[] } = {},
+      opts: BuildOpts & {
+        sources?: string[];
+        tracks?: DemoTrack[];
+        deviceClass?: string;
+        contentType?: string;
+      } = {},
     ) =>
       make(
         "media_player",
         name,
-        { sources: opts.sources, tracks: opts.tracks ?? DEFAULT_TRACKS },
+        {
+          sources: opts.sources,
+          tracks: opts.tracks ?? DEFAULT_TRACKS,
+          deviceClass: opts.deviceClass,
+          contentType: opts.contentType,
+        },
         { manufacturer: "Sonos", model: "One", integration: "demo", transport: "wifi" },
         opts,
       ),

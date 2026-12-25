@@ -102,10 +102,11 @@ export function createDemoModel(
 
   function applyTo(d: DeviceSpec, event: SimEvent, depth: number): void {
     const kind = kinds[d.kind];
-    const next = kind.apply(stateOf(d), event, d, ctx());
+    const before = stateOf(d);
+    const next = kind.apply(before, event, d, ctx());
     states.set(d.key, next);
     if (depth >= MAX_EFFECT_DEPTH || !kind.effects) return;
-    for (const call of kind.effects(next, event, d)) dispatchAt(call, depth + 1);
+    for (const call of kind.effects(next, event, d, before)) dispatchAt(call, depth + 1);
   }
 
   function dispatchAt(call: ServiceCall, depth: number): number {

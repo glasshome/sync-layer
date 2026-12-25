@@ -1,13 +1,9 @@
 import { createManualClock } from "@glasshome/widget-contract/clock";
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { flush } from "solid-js";
-import * as provider from "../demo-provider";
-import {
-  advanceDemoTo,
-  applyDemoServiceCall,
-  loadDemoHouse,
-  unloadDemoData,
-} from "../demo-provider";
+import { loadDemoHouse, unloadDemoData } from "../demo-provider";
+import * as provider from "../demo-session";
+import { advanceDemoTo, applyDemoServiceCall } from "../demo-session";
 import { KINDS } from "../kinds";
 import type { DeviceSpec, SimEvent } from "../kinds/types";
 import { demoHistory } from "./history";

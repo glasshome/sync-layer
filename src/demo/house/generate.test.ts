@@ -200,7 +200,8 @@ const LEGACY_ENTITY_TABLE: Record<
     area: "living_room",
   },
   "media_player.living_room_speaker": {
-    features: 152509,
+    // test-change-ok the speaker seeks, picks a source, shuffles, repeats and links since the music widget's redesign
+    features: 973759,
     category: null,
     deviceClass: null,
     area: "living_room",
