@@ -7,6 +7,7 @@ export default defineConfig({
     guest: "src/guest.ts",
     "solid/index": "src/solid/index.ts",
     "worker/worker-main": "src/worker/worker-main.ts",
+    "entity-refs": "src/home-assistant/entity-refs.ts",
     "demo/index": "src/demo/index.ts",
   },
   format: ["esm"],

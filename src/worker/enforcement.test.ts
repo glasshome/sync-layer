@@ -237,6 +237,191 @@ describe("the call Home Assistant receives is the call the check read", () => {
   });
 });
 
+describe("an entity named outside the target needs its own grant", () => {
+  type Call = Parameters<typeof enforceServiceCall>[1];
+  type Caps = Parameters<typeof enforceServiceCall>[0];
+  const wide = (...domains: string[]): Caps =>
+    domains.map((domain) => ({ domain, access: "control" as const }));
+  const onePlayer: Caps = [
+    { domain: "media_player", access: "control", entities: ["media_player.den"] },
+  ];
+  const scene = (entities: unknown): Call => ({
+    domain: "scene",
+    service: "apply",
+    data: { entities },
+  });
+  const speak = (player: unknown): Call => ({
+    domain: "tts",
+    service: "speak",
+    target: { entity_id: "tts.voice" },
+    data: { message: "Dinner is ready", media_player_entity_id: player },
+  });
+
+  const refused: [string, Caps, Call][] = [
+    ["scene.apply unlocking a door", wide("scene"), scene({ "lock.front_door": "unlocked" })],
+    [
+      "scene.create storing a door",
+      wide("scene"),
+      {
+        domain: "scene",
+        service: "create",
+        data: { scene_id: "x", entities: { "lock.front_door": { state: "unlocked" } } },
+      },
+    ],
+    [
+      "a lock among allowed lights",
+      wide("scene", "light"),
+      scene({ "light.living": "on", "lock.front_door": "unlocked" }),
+    ],
+    ["an entity only YAML knows", wide("scene"), scene({ "lock.from_yaml": "unlocked" })],
+    ["an upper-case id", wide("scene"), scene({ " LOCK.Front_Door\u001c": "unlocked" })],
+    [
+      "media_player.join of a speaker outside the grant",
+      onePlayer,
+      {
+        domain: "media_player",
+        service: "join",
+        target: { entity_id: "media_player.den" },
+        data: { group_members: ["media_player.bedroom"] },
+      },
+    ],
+    ["tts.speak on a player with no player grant", wide("tts"), speak("media_player.den")],
+    [
+      "tts.speak on a comma list",
+      [...wide("tts"), ...onePlayer],
+      speak("media_player.den, media_player.bedroom"),
+    ],
+    ["tts.speak on every player", wide("tts", "media_player"), speak("all")],
+    [
+      "transfer_queue from a player outside the grant",
+      [...wide("music_assistant"), ...onePlayer],
+      {
+        domain: "music_assistant",
+        service: "transfer_queue",
+        target: { entity_id: "media_player.den" },
+        data: { source_player: "media_player.bedroom" },
+      },
+    ],
+    [
+      "camera.play_stream on a TV with no player grant",
+      wide("camera"),
+      {
+        domain: "camera",
+        service: "play_stream",
+        target: { entity_id: "camera.yard" },
+        data: { media_player: "media_player.tv" },
+      },
+    ],
+    [
+      "a camera played as a media source",
+      wide("media_player"),
+      {
+        domain: "media_player",
+        service: "play_media",
+        target: { entity_id: "media_player.tv" },
+        data: { media_content_id: "media-source://camera/camera.yard" },
+      },
+    ],
+    [
+      "group.set holding a lock",
+      wide("group"),
+      { domain: "group", service: "set", data: { object_id: "x", entities: ["lock.front_door"] } },
+    ],
+    [
+      "a device id deep in the data",
+      wide("notify"),
+      { domain: "notify", service: "phone", data: { data: { device: "dev3" } } },
+    ],
+    [
+      "an area deep in the data",
+      wide("script"),
+      {
+        domain: "script",
+        service: "turn_on",
+        target: { entity_id: "script.tidy" },
+        data: { variables: { area_id: "hall" } },
+      },
+    ],
+    [
+      "another script run by its own name",
+      [{ domain: "script", access: "control", entities: ["script.tidy"] }],
+      { domain: "script", service: "secret", target: { entity_id: "script.tidy" } },
+    ],
+  ];
+  for (const [name, caps, call] of refused) {
+    test(`refuses ${name}`, () => {
+      expect(enforceServiceCall(caps, call, mirror()).allowed).toBe(false);
+    });
+  }
+
+  const allowed: [string, Caps, Call][] = [
+    [
+      "a scene of lights with a light grant",
+      wide("scene", "light"),
+      scene({ "light.living": "on" }),
+    ],
+    [
+      "joining speakers under one wide grant",
+      wide("media_player"),
+      {
+        domain: "media_player",
+        service: "join",
+        target: { entity_id: "media_player.den" },
+        data: { group_members: ["media_player.den", "media_player.bedroom"] },
+      },
+    ],
+    [
+      "joining speakers a grant for that service names",
+      [
+        {
+          domain: "media_player",
+          access: "control",
+          services: ["join"],
+          entities: ["media_player.den", "media_player.bedroom"],
+        },
+      ],
+      {
+        domain: "media_player",
+        service: "join",
+        target: { entity_id: "media_player.den" },
+        data: { group_members: ["media_player.bedroom"] },
+      },
+    ],
+    ["speech on a granted player", wide("tts", "media_player"), speak("media_player.den")],
+    [
+      "a script run by its own name",
+      [{ domain: "script", access: "control" }],
+      { domain: "script", service: "tidy", data: { room: "kitchen" } },
+    ],
+    [
+      "a file name and prose with dots",
+      wide("notify"),
+      {
+        domain: "notify",
+        service: "phone",
+        data: {
+          message: "Done. See photo.jpg, v1.2",
+          data: { file: "holiday/song.mp3", image: "/local/camera.jpg" },
+        },
+      },
+    ],
+  ];
+  for (const [name, caps, call] of allowed) {
+    test(`allows ${name}`, () => {
+      expect(enforceServiceCall(caps, call, mirror())).toMatchObject({ allowed: true });
+    });
+  }
+
+  test("the denial lists the entity no grant covers", () => {
+    const verdict = enforceServiceCall(
+      wide("scene"),
+      scene({ "lock.front_door": "unlocked" }),
+      mirror(),
+    );
+    expect(verdict).toMatchObject({ allowed: false, entityIds: ["lock.front_door"] });
+  });
+});
+
 describe("service fields that make Home Assistant fetch a URL", () => {
   const grants = [
     { domain: "media_player", access: "control" as const },
@@ -485,6 +670,24 @@ describe("enforceCommand", () => {
         value: "bright",
       }),
     ).toMatchObject({ allowed: false, refusal: "unsupported" });
+  });
+
+  test("a value naming another entity refuses without a grant on it", () => {
+    const source = {
+      kind: "media_player",
+      command: "source",
+      entityIds: ["media_player.den"],
+      value: "media_player.bedroom",
+    } as const;
+    expect(
+      enforceCommand(
+        [{ domain: "media_player", access: "control", entities: ["media_player.den"] }],
+        source,
+      ),
+    ).toMatchObject({ allowed: false, refusal: "refused" });
+    expect(enforceCommand([{ domain: "media_player", access: "control" }], source).allowed).toBe(
+      true,
+    );
   });
 
   test("a value naming a network address refuses", () => {

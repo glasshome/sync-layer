@@ -53,6 +53,11 @@
       "types": "./dist/worker/worker-main.d.ts",
       "import": "./dist/worker/worker-main.js"
     },
+    "./entity-refs": {
+      "@glasshome/source": "./src/home-assistant/entity-refs.ts",
+      "types": "./dist/entity-refs.d.ts",
+      "import": "./dist/entity-refs.js"
+    },
     "./demo": {
       "@glasshome/source": "./src/demo/index.ts",
       "types": "./dist/demo/index.d.ts",
