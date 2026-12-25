@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.3](https://github.com/glasshome/sync-layer/compare/v1.1.2...v1.1.3) (2026-12-25)
+
+
+### Bug Fixes
+
+* **worker:** a played camera counts as named, a file name does not ([876a001](https://github.com/glasshome/sync-layer/commit/876a0019c2bc86fdc6519e536fc39b513034f01d))
+* **worker:** an entity a call names outside its target needs its own grant ([22b84ad](https://github.com/glasshome/sync-layer/commit/22b84ad5dd3577ba7c790032e0eefa53f612d732))
+* **worker:** an entity a call names outside its target needs its own grant ([67b3fd2](https://github.com/glasshome/sync-layer/commit/67b3fd2a88c4955bb917fc40daab5ffedfb2612d))
+
 ## [1.1.2](https://github.com/glasshome/sync-layer/compare/v1.1.1...v1.1.2) (2026-12-24)
 
 
