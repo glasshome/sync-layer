@@ -21,6 +21,7 @@ Each entry is listed with its audience.
 | `@glasshome/sync-layer/host` | host | none |
 | `@glasshome/sync-layer/guest` | guest | none, except the type `RawEntityView` |
 | `@glasshome/sync-layer/worker` | host | none |
+| `@glasshome/sync-layer/entity-refs` | host | none |
 | `@glasshome/sync-layer/demo` | host | none |
 
 ### `@glasshome/sync-layer`
@@ -53,6 +54,12 @@ The functions make no semver promise; Dash, the realm and the SDK pin sync-layer
 ### `@glasshome/sync-layer/worker`
 
 Audience: host. The worker that holds the Home Assistant socket and enforces each widget's service-call grants. The host starts it through `createHaBridge`; nothing imports it directly.
+
+This entry makes no semver promise. Dash, the realm and the SDK pin sync-layer to an exact version.
+
+### `@glasshome/sync-layer/entity-refs`
+
+Audience: host. `namedEntities` lists every entity a service call names outside its target. The worker and the host's own server judge a call by it. It imports nothing, so it runs outside a browser.
 
 This entry makes no semver promise. Dash, the realm and the SDK pin sync-layer to an exact version.
 

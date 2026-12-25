@@ -1,6 +1,7 @@
 import { type CapabilityGrant, matchesCapability } from "@glasshome/widget-contract";
 import type { EntityCommandRpc } from "../commands/types";
 import { homeAssistantAdapter } from "../home-assistant";
+import { type HomeIndex, namedEntities } from "../home-assistant/entity-refs";
 
 /**
  * Capability enforcement for widget service calls. Pure and registry-backed:
@@ -51,6 +52,15 @@ export class RegistryMirror {
     for (const d of deviceRegistry) {
       this.devices.set(d.id, { areaId: d.area_id, labels: d.labels ?? [] });
     }
+  }
+
+  hasEntity(entityId: string): boolean {
+    return this.entities.has(entityId);
+  }
+
+  entitiesOfDevice(deviceId: string): string[] | undefined {
+    if (!this.devices.has(deviceId)) return undefined;
+    return [...this.entities].filter(([, e]) => e.deviceId === deviceId).map(([id]) => id);
   }
 
   entityAreaId(entityId: string): string | null {
@@ -233,6 +243,44 @@ function rewritten(call: ServiceCallShape, entityIds: string[]): ServiceCallShap
   };
 }
 
+function coversNamed(
+  caps: readonly CapabilityGrant[],
+  call: Pick<ServiceCallShape, "domain" | "service">,
+  id: string,
+): boolean {
+  if (matchesCapability(caps, { ...call, entityIds: [id] })) return true;
+  return caps.some(
+    (grant) =>
+      !grant.services &&
+      matchesCapability([grant], {
+        domain: grant.domain,
+        service: call.service,
+        entityIds: [id],
+      }),
+  );
+}
+
+/** The entities a call names outside its target that no grant covers, each judged on its own. */
+function uncoveredNames(
+  caps: readonly CapabilityGrant[],
+  granted: Pick<ServiceCallShape, "domain" | "service">,
+  call: ServiceCallShape,
+  targets: readonly string[],
+  home: HomeIndex,
+): { entityIds: string[]; why: string } | null {
+  const named = namedEntities(call, home);
+  if (named.unresolved) {
+    return { entityIds: [], why: "names devices in its data that the dashboard cannot list" };
+  }
+  const { domain, service } = granted;
+  const entityIds = named.entityIds.filter(
+    (id) => !targets.includes(id) && !coversNamed(caps, { domain, service }, id),
+  );
+  return entityIds.length > 0
+    ? { entityIds, why: `also names ${entityIds.join(", ")}, which no granted capability covers` }
+    : null;
+}
+
 export type EnforcementVerdict =
   | { allowed: true; entityIds: string[]; call: ServiceCallShape }
   | { allowed: false; entityIds: string[]; message: string };
@@ -258,14 +306,22 @@ export function enforceServiceCall(
       message: `Call to ${call.domain}.${call.service} ${unexpanded}; widgets name the entities they act on`,
     };
   }
-  if (matchesCapability(caps, { domain: call.domain, service: call.service, entityIds })) {
-    return { allowed: true, entityIds, call: rewritten(call, entityIds) };
+  if (!matchesCapability(caps, { domain: call.domain, service: call.service, entityIds })) {
+    return {
+      allowed: false,
+      entityIds,
+      message: `Call to ${call.domain}.${call.service} is not covered by the widget's granted capabilities`,
+    };
   }
-  return {
-    allowed: false,
-    entityIds,
-    message: `Call to ${call.domain}.${call.service} is not covered by the widget's granted capabilities`,
-  };
+  const uncovered = uncoveredNames(caps, call, call, entityIds, registry);
+  if (uncovered) {
+    return {
+      allowed: false,
+      entityIds: [...entityIds, ...uncovered.entityIds],
+      message: `Call to ${call.domain}.${call.service} ${uncovered.why}`,
+    };
+  }
+  return { allowed: true, entityIds, call: rewritten(call, entityIds) };
 }
 
 export type CommandVerdict =
@@ -282,6 +338,9 @@ export function grantsCommand(
   if (entityIds.some((id) => homeAssistantAdapter.kindOf(id) !== rpc.kind)) return false;
   return matchesCapability(caps, { domain: rpc.kind, service: rpc.command, entityIds });
 }
+
+// A command's value holds no device id, so entities are told by their domain alone.
+const BY_DOMAIN: HomeIndex = { hasEntity: () => false, entitiesOfDevice: () => undefined };
 
 /** Only a command the predicate allowed lowers to services. */
 export function enforceCommand(
@@ -308,6 +367,11 @@ export function enforceCommand(
   }
   if (calls.some((call) => namesNetworkUrl(call.data))) {
     return refused("names a network address or a template");
+  }
+  const word = { domain: rpc.kind, service: rpc.command };
+  for (const call of calls) {
+    const uncovered = uncoveredNames(caps, word, call, entityIds, BY_DOMAIN);
+    if (uncovered) return refused(uncovered.why);
   }
   return { allowed: true, entityIds, calls };
 }
