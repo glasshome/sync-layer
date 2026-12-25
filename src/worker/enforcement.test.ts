@@ -399,7 +399,10 @@ describe("an entity named outside the target needs its own grant", () => {
       {
         domain: "notify",
         service: "phone",
-        data: { message: "Done. See photo.jpg, v1.2", data: { file: "holiday/song.mp3" } },
+        data: {
+          message: "Done. See photo.jpg, v1.2",
+          data: { file: "holiday/song.mp3", image: "/local/camera.jpg" },
+        },
       },
     ],
   ];

@@ -1,7 +1,7 @@
 import { type CapabilityGrant, matchesCapability } from "@glasshome/widget-contract";
 import type { EntityCommandRpc } from "../commands/types";
 import { homeAssistantAdapter } from "../home-assistant";
-import { type HomeIndex, namedEntities } from "../home-assistant/entity-refs";
+import { type HomeIndex, namedEntities, TARGET_KEYS } from "../home-assistant/entity-refs";
 
 /**
  * Capability enforcement for widget service calls. Pure and registry-backed:
@@ -209,8 +209,6 @@ function namesNetworkUrl(value: unknown): boolean {
 }
 
 const EXPANDED_TARGET_KEYS = new Set(["entity_id", "device_id", "area_id", "label_id"]);
-// HA's target grammar, also honoured inside service data; floor_id is HA's but not expanded here.
-const TARGET_KEYS = new Set([...EXPANDED_TARGET_KEYS, "floor_id"]);
 const ENTITY_KEYWORDS = new Set(["all", "none"]);
 
 function unexpandedTarget(call: ServiceCallShape, entityIds: string[]): string | null {
@@ -249,6 +247,7 @@ function coversNamed(
   id: string,
 ): boolean {
   if (matchesCapability(caps, { ...call, entityIds: [id] })) return true;
+  // Setting a light through scene.apply is controlling that light, so its own grant covers it.
   return caps.some(
     (grant) =>
       !grant.services &&
@@ -270,7 +269,7 @@ function uncoveredNames(
 ): { entityIds: string[]; why: string } | null {
   const named = namedEntities(call, home);
   if (named.unresolved) {
-    return { entityIds: [], why: "names devices in its data that the dashboard cannot list" };
+    return { entityIds: [], why: "names 'all', a place or an unknown device in its data" };
   }
   const { domain, service } = granted;
   const entityIds = named.entityIds.filter(

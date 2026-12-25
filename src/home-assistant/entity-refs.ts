@@ -22,6 +22,7 @@ const ENTITY_DOMAINS: ReadonlySet<string> = new Set([
   "ai_task",
   "air_quality",
   "alarm_control_panel",
+  "alert",
   "assist_satellite",
   "automation",
   "binary_sensor",
@@ -83,13 +84,15 @@ const ENTITY_DOMAINS: ReadonlySet<string> = new Set([
 ]);
 
 const ENTITY_ID = /^([a-z0-9_]+)\.[a-z0-9_]+$/;
-const TARGET_KEYS: ReadonlySet<string> = new Set([
+export const TARGET_KEYS: ReadonlySet<string> = new Set([
   "entity_id",
   "device_id",
   "area_id",
   "floor_id",
   "label_id",
 ]);
+// "media-source://camera/camera.yard" and "/api/camera_proxy/camera.yard" play that camera; "/local/camera.jpg" is a file.
+const PLAYED_ENTITY = /\/([a-z0-9_]+?)(?:_proxy(?:_stream)?)?\/(\1\.[a-z0-9_]+)$/;
 const PLACE_KEY = /^(area|floor|label)_ids?$/;
 const DEVICE_KEY = /(^|_)device_ids?$/;
 const ENTITY_KEY = /(^|_)entit(y|ies)(_ids?)?$/;
@@ -103,12 +106,15 @@ const normalized = (text: string) => text.replace(PYTHON_SPACE, "").toLowerCase(
 const textsIn = (value: unknown): string[] =>
   typeof value === "string" ? [value] : Array.isArray(value) ? value.flatMap(textsIn) : [];
 
+const isIdList = (value: unknown) =>
+  typeof value === "string" || (Array.isArray(value) && value.every((v) => typeof v === "string"));
+
 const saysAll = (text: string) => text.split(",").some((part) => normalized(part) === "all");
 
 /**
  * Every entity a service call names outside its target: anywhere in its data, as text or as a key,
- * and the script a call runs by its own name. The target keys at the top of the data belong to the
- * caller, who expands them with the target.
+ * and the script a call runs by its own name. Ids under a target key at the top of the data belong to
+ * the caller, who expands them with the target.
  */
 export function namedEntities(call: NamedCall, home: HomeIndex): NamedEntities {
   const ids = new Set<string>();
@@ -121,9 +127,9 @@ export function namedEntities(call: NamedCall, home: HomeIndex): NamedEntities {
     (DEVICE_KEY.test(key) && !deviceEntities(text));
   const readText = (text: string) => {
     for (const id of deviceEntities(text) ?? []) ids.add(id);
-    // A slash also separates: "media-source://camera/camera.yard" plays that camera.
-    for (const part of text.split(/[,/]/)) {
-      const id = normalized(part);
+    for (const part of text.split(",")) {
+      const words = normalized(part);
+      const id = PLAYED_ENTITY.exec(words)?.[2] ?? words;
       const domain = ENTITY_ID.exec(id)?.[1];
       if (domain && (ENTITY_DOMAINS.has(domain) || home.hasEntity(id))) ids.add(id);
     }
@@ -140,7 +146,7 @@ export function namedEntities(call: NamedCall, home: HomeIndex): NamedEntities {
   };
 
   for (const field of Object.entries(call.data ?? {})) {
-    if (!TARGET_KEYS.has(field[0])) readField(field);
+    if (!TARGET_KEYS.has(field[0]) || !isIdList(field[1])) readField(field);
   }
   const service = normalized(call.service);
   if (normalized(call.domain) === "script" && !SCRIPT_SERVICES.has(service)) {
