@@ -73,6 +73,15 @@ import { loadDemoHouse } from "@glasshome/sync-layer/demo";
 await loadDemoHouse({ clock: "live" });
 ```
 
+With `clock: "live"` the house reads these from the page's address, so a screenshot or a test can hold it still. A value that cannot be read is ignored, and with any of them the house neither reads nor saves what the visitor changed.
+
+| Option | Example | What it does |
+|---|---|---|
+| `demo-time` | `12:00` | Starts today at this time. Without `demo-speed` the house then stands still. |
+| `demo-speed` | `60` | Runs the house this many times as fast as the clock, up to 3600. |
+| `demo-seed` | `1` | Picks the draw behind what happens in the house. The default is 1. |
+| `demo-day` | `2026-12-21` | Lives this day whatever today is: its weekday, season, sun and draws. Timestamps stay on today. |
+
 This entry makes no semver promise. Dash, the realm and the SDK pin sync-layer to an exact version.
 
 ## Not promised
