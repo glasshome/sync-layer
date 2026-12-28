@@ -1,3 +1,5 @@
+import { calendarMs } from "./local-time";
+
 const RAD = Math.PI / 180;
 
 function declinationAndEquation(ms: number) {
@@ -12,7 +14,8 @@ function declinationAndEquation(ms: number) {
   return { decl, eqTimeMin: ((eqTimeMin + 720) % 1440) - 720 };
 }
 
-export function solarElevation(ms: number, lat: number, lon: number): number {
+export function solarElevation(atMs: number, lat: number, lon: number): number {
+  const ms = calendarMs(atMs);
   const { decl, eqTimeMin } = declinationAndEquation(ms);
   const utcMin = (ms / 60_000) % 1440;
   const solarMin = utcMin + eqTimeMin + lon * 4;

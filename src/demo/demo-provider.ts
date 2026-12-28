@@ -23,7 +23,7 @@ import type { Projection, ServiceCall } from "./kinds/types";
 import { appendCapped, appendLog, clearLog, type LoggedCall, pruneLog, readLog } from "./sim/log";
 import { createDemoModel, type DemoModel, type HoldUntil } from "./sim/model";
 import { createDriver } from "./sim/schedule";
-import { localTime } from "./world/local-time";
+import { calendarMs, liveCalendarDay, localTime } from "./world/local-time";
 import { getWorld, setWorld, type World, worldFor } from "./world/world";
 
 export type DemoClockOption = "live" | { pinned: string; seed: number; timeZone?: string };
@@ -63,6 +63,8 @@ interface ResolvedClock {
   seed: number;
   live: boolean;
   speed: number;
+  /** The calendar day the house lives, when it is another than its start's own. */
+  day?: string;
   /** Live with no `?demo-*` override: the only mode that reads or writes the visitor log. */
   persist: boolean;
 }
@@ -182,19 +184,29 @@ function demoStorage(): Storage | undefined {
 }
 
 const TIME_PATTERN = /^([01]?\d|2[0-3]):([0-5]\d)$/;
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+interface DemoOverrides {
+  pinnedMs?: number;
+  day?: string;
+  seed?: number;
+  speed?: number;
+}
 
 export function parseDemoOverrides(
   search: string,
   visitorZone: string,
   nowMs: number,
-): { pinnedMs?: number; seed?: number; speed?: number } {
+): DemoOverrides {
   const params = new URLSearchParams(search);
-  const out: { pinnedMs?: number; seed?: number; speed?: number } = {};
+  const out: DemoOverrides = {};
   const time = TIME_PATTERN.exec(params.get("demo-time") ?? "");
   if (time) {
     const minutes = Number(time[1]) * 60 + Number(time[2]);
     out.pinnedMs = localTime(nowMs, visitorZone).midnightMs + minutes * 60_000;
   }
+  const day = params.get("demo-day");
+  if (day && DAY_PATTERN.test(day) && !Number.isNaN(Date.parse(day))) out.day = day;
   const seed = params.get("demo-seed");
   if (seed && /^\d+$/.test(seed)) out.seed = Number(seed);
   const speed = Number(params.get("demo-speed") ?? Number.NaN);
@@ -221,9 +233,10 @@ function resolveClock(opts: DemoHouseOptions, time: Clock): ResolvedClock {
   const nowMs = time.now();
   const o = parseDemoOverrides(opts.search ?? globalThis.location?.search ?? "", timeZone, nowMs);
   const seed = o.seed ?? 1;
-  const hasOverride = o.pinnedMs !== undefined || o.seed !== undefined || o.speed !== undefined;
+  const hasOverride = Object.keys(o).length > 0;
   if (o.pinnedMs !== undefined && o.speed === undefined) {
-    return { startMs: o.pinnedMs, timeZone, seed, live: false, speed: 0, persist: false };
+    const { pinnedMs: startMs, day } = o;
+    return { startMs, timeZone, seed, day, live: false, speed: 0, persist: false };
   }
   return {
     startMs: o.pinnedMs ?? nowMs,
@@ -231,6 +244,7 @@ function resolveClock(opts: DemoHouseOptions, time: Clock): ResolvedClock {
     seed,
     live: true,
     speed: o.speed ?? 1,
+    day: o.day,
     persist: !hasOverride,
   };
 }
@@ -389,7 +403,8 @@ export async function loadDemoHouse(opts: DemoHouseOptions): Promise<void> {
   restoreSource?.();
   restoreSource = installDataSource({ ...demoSource, clock: time });
   stopDemoEnergyTicker();
-  const world = worldFor(clock.timeZone, clock.seed, clock.startMs);
+  liveCalendarDay(clock.day, clock.startMs, clock.timeZone);
+  const world = worldFor(clock.timeZone, clock.seed, calendarMs(clock.startMs));
   setWorld(world);
   const generated = generateHouse(HOUSE, new Date(clock.startMs).toISOString());
   contextCounter = 0;
@@ -445,6 +460,7 @@ export function unloadDemoData(): void {
   restoreSource?.();
   restoreSource = null;
   setWorld(worldFor("UTC", 1, 0));
+  liveCalendarDay(undefined, 0, "UTC");
 
   mergeEntities({}, new Set());
   mergeSlice("entityRegistry", {});

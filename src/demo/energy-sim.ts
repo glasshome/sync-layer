@@ -94,7 +94,7 @@ interface LocalTime {
   minuteOfDay: number;
   /** 0 = Sunday .. 6 = Saturday. */
   dayOfWeek: number;
-  /** Integer day index (local midnight instant / 1 day), unique per local day. */
+  /** Integer day index of the local date, unique per local day. */
   dayKey: number;
   /** UTC ms of local midnight for this day. */
   midnightMs: number;
@@ -107,7 +107,7 @@ function localTime(timestampMs: number): LocalTime {
     hourFrac: lt.hour,
     minuteOfDay: lt.minuteOfDay,
     dayOfWeek: lt.weekday,
-    dayKey: Math.round(lt.midnightMs / 86_400_000),
+    dayKey: Date.parse(lt.dateKey) / 86_400_000,
     midnightMs: lt.midnightMs,
   };
 }
