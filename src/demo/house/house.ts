@@ -1,3 +1,4 @@
+import { filmStill } from "../demo-pictures";
 import { WEATHER_FIXTURES } from "../kinds/readings";
 import type { DeviceSpec } from "../kinds/types";
 import { room, wholeHouse } from "./builders";
@@ -74,6 +75,16 @@ export const HOUSE: House = {
         id: "media_player.living_room_speaker",
         sources: ["Spotify", "AirPlay", "TV"],
       }),
+      b.mediaPlayer("Living Room TV", {
+        key: "living_room_tv_player",
+        id: "media_player.living_room_tv",
+        deviceClass: "tv",
+        contentType: "movie",
+        sources: ["Apple TV", "HDMI 1", "PlayStation"],
+        tracks: [{ title: "The Long Coast", cover: filmStill, seconds: 6240 }],
+        manufacturer: "LG",
+        model: "OLED C3",
+      }),
       b.plug("TV", 120),
       b.fan("Air Purifier", {
         id: "fan.air_purifier",
@@ -101,6 +112,11 @@ export const HOUSE: House = {
     ]),
     room("kitchen", "Kitchen", "ground", (b) => [
       b.light("Kitchen Counter", { id: "light.kitchen_counter" }),
+      b.mediaPlayer("Kitchen Speaker", {
+        id: "media_player.kitchen_speaker",
+        sources: ["Radio", "Spotify", "AirPlay"],
+        tracks: [],
+      }),
       b.light("Kitchen Pendant"),
       b.light("Kitchen Spots"),
       b.cover("Kitchen Blinds", {
@@ -241,6 +257,11 @@ export const HOUSE: House = {
         manufacturer: "Daikin",
         model: "Split AC",
         supportedFeatures: 385,
+      }),
+      b.mediaPlayer("Bedroom Speaker", {
+        id: "media_player.bedroom_speaker",
+        sources: ["Radio", "Spotify", "AirPlay"],
+        tracks: [],
       }),
       b.fan("Bedroom Ceiling Fan", { id: "fan.bedroom_ceiling", direction: true }),
       b.cover("Bedroom Curtains", { id: "cover.bedroom_curtains", deviceClass: "curtain" }),

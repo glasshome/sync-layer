@@ -280,3 +280,93 @@ describe("covers whose slats only open and close", () => {
     ]);
   });
 });
+
+describe("players that play together", () => {
+  const DEN = "media_player.den";
+  const KITCHEN = "media_player.kitchen";
+  const LOFT = "media_player.loft";
+  const BATH = "media_player.bath";
+  const link = (entityIds: string[], value: unknown, ...groups: string[][]) =>
+    lower({
+      kind: "media_player",
+      command: "members",
+      entityIds,
+      value,
+      ...(groups.length > 0 && {
+        facts: { groups: Object.fromEntries(groups.map((group, i) => [entityIds[i], group])) },
+      }),
+    });
+  const join = (leader: string, others: string[]) => ({
+    domain: "media_player",
+    service: "join",
+    data: { group_members: others },
+    target: { entity_id: [leader] },
+  });
+  const leave = (id: string) => ({
+    domain: "media_player",
+    service: "unjoin",
+    target: { entity_id: [id] },
+  });
+
+  test("a player on its own takes the others in", () => {
+    expect(link([DEN], [DEN, KITCHEN, LOFT], [DEN])).toEqual([join(DEN, [KITCHEN, LOFT])]);
+    expect(link([DEN], [DEN, KITCHEN])).toEqual([join(DEN, [KITCHEN])]);
+  });
+
+  test("a player added from one that follows joins the leader, so the music keeps playing", () => {
+    expect(link([KITCHEN], [DEN, KITCHEN, LOFT], [DEN, KITCHEN])).toEqual([
+      join(DEN, [KITCHEN, LOFT]),
+    ]);
+  });
+
+  test("a player left out leaves by itself, the leader too", () => {
+    expect(link([DEN], [DEN, KITCHEN], [DEN, KITCHEN, LOFT])).toEqual([leave(LOFT)]);
+    expect(link([KITCHEN], [KITCHEN, LOFT], [DEN, KITCHEN, LOFT])).toEqual([leave(DEN)]);
+  });
+
+  test("players leave one call after another, so each reads the group the last one left", () => {
+    expect(link([DEN], [DEN], [DEN, KITCHEN, LOFT])).toEqual([leave(KITCHEN), leave(LOFT)]);
+  });
+
+  test("a swap takes the new player in before the old one leaves", () => {
+    expect(link([DEN], [DEN, LOFT], [DEN, KITCHEN])).toEqual([join(DEN, [LOFT]), leave(KITCHEN)]);
+  });
+
+  test("a follower that swaps its leader for another player leaves, and the rest play on", () => {
+    expect(link([KITCHEN], [KITCHEN, BATH], [DEN, KITCHEN, LOFT])).toEqual([
+      leave(KITCHEN),
+      join(KITCHEN, [BATH]),
+    ]);
+    expect(link([KITCHEN], [LOFT, BATH], [DEN, KITCHEN, LOFT])).toEqual([
+      leave(KITCHEN),
+      join(KITCHEN, [LOFT, BATH]),
+    ]);
+  });
+
+  test("with nobody named, the player asked leaves and the rest play on", () => {
+    expect(link([KITCHEN], [], [DEN, KITCHEN, LOFT])).toEqual([leave(KITCHEN)]);
+    expect(link([KITCHEN], [], [DEN, KITCHEN])).toEqual([leave(KITCHEN)]);
+    expect(link([DEN], [], [DEN, KITCHEN])).toEqual([leave(DEN)]);
+  });
+
+  test("several players asked to leave each leave the group they are in", () => {
+    expect(link([DEN, KITCHEN], [], [DEN], [KITCHEN, LOFT])).toEqual([leave(KITCHEN)]);
+    expect(link([DEN, KITCHEN], [], [DEN, LOFT], [KITCHEN])).toEqual([leave(DEN)]);
+  });
+
+  test("the player asked plays along, named or not", () => {
+    expect(link([DEN], [KITCHEN], [DEN])).toEqual([join(DEN, [KITCHEN])]);
+    expect(link([DEN], [KITCHEN, KITCHEN], [DEN])).toEqual([join(DEN, [KITCHEN])]);
+  });
+
+  test("a group that already stands needs no call", () => {
+    expect(link([DEN], [KITCHEN, DEN], [DEN, KITCHEN])).toEqual([]);
+    expect(link([DEN], [], [DEN])).toEqual([]);
+  });
+
+  test("only a list of players lowers", () => {
+    for (const value of [undefined, null, KITCHEN, {}, [KITCHEN, 4], ["light.a"], ["kitchen"]]) {
+      expect(link([DEN], value, [DEN])).toEqual({ kind: "unsupported" });
+    }
+  });
+});

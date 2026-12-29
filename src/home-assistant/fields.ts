@@ -46,6 +46,12 @@ function contextOf(entity: HassEntity): RawEntityView["context"] {
   };
 }
 
+/** The feature bits of an entity: the registry's when it names them, else the state's. */
+export const featuresOf = (
+  entity: HassEntity | undefined,
+  registry: WidgetEntityRow | undefined,
+): number | undefined => registry?.supported_features ?? entity?.attributes?.supported_features;
+
 /** The view as Home Assistant's state and registry rows give it; `areaId` comes resolved, a device's area included. */
 export function rawEntityViewOf(
   entity: HassEntity,
@@ -80,7 +86,7 @@ export function rawEntityViewOf(
     iconSource: iconResolution?.source ?? "default",
     deviceClass: registry?.device_class ?? attributes.device_class ?? null,
     unitOfMeasurement: registry?.unit_of_measurement ?? attributes.unit_of_measurement ?? null,
-    supportedFeatures: registry?.supported_features ?? attributes.supported_features,
+    supportedFeatures: featuresOf(entity, registry),
   };
 }
 

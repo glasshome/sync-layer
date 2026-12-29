@@ -237,4 +237,52 @@ describe("worker command route", () => {
       },
     ]);
   });
+
+  test("the host's facts say who a link takes out, and a grant covers them", async () => {
+    calls.length = 0;
+    const link = {
+      kind: "media_player",
+      command: "members",
+      entityIds: ["media_player.den"],
+      value: ["media_player.den"],
+      facts: { groups: { "media_player.den": ["media_player.den", "media_player.loft"] } },
+    };
+    const every = await widget([{ domain: "media_player", access: "control" }]);
+    expect(await every.ask({ id: 6, rpc: link })).toEqual({ id: 6, ok: true });
+    every.close();
+    expect(calls).toEqual([
+      {
+        type: "call_service",
+        domain: "media_player",
+        service: "unjoin",
+        service_data: {},
+        target: { entity_id: ["media_player.loft"] },
+      },
+    ]);
+    calls.length = 0;
+    const den = await widget([
+      { domain: "media_player", access: "control", entities: ["media_player.den"] },
+    ]);
+    expect(await den.ask({ id: 7, rpc: link })).toMatchObject({ ok: false });
+    den.close();
+    expect(calls).toEqual([]);
+  });
+
+  test("a link that changes nothing is accepted without a call", async () => {
+    calls.length = 0;
+    const { ask, close } = await widget([{ domain: "media_player", access: "control" }]);
+    const reply = await ask({
+      id: 8,
+      rpc: {
+        kind: "media_player",
+        command: "members",
+        entityIds: ["media_player.den"],
+        value: ["media_player.den"],
+        facts: { groups: { "media_player.den": "not a list" } },
+      },
+    });
+    close();
+    expect(reply).toEqual({ id: 8, ok: true });
+    expect(calls).toEqual([]);
+  });
 });

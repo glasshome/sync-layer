@@ -295,6 +295,7 @@ export type KindEntityView<K extends Kind> = {
   shuffle?: boolean;
   repeat?: string;
   soundMode?: string;
+  /** Everyone a player plays with, itself included, the leader first. */
   members?: readonly string[];
   media?: {
     title?: string;
@@ -305,6 +306,8 @@ export type KindEntityView<K extends Kind> = {
     positionAt?: Date;
   };
   source?: string;
+  /** What a player plays from, by a name people know: its app, else its source. */
+  playsFrom?: string;
   battery?: number;
   picture?: string;
   /** `live` names the live transport the camera offers, when it offers one. */

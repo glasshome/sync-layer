@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { enforceCommand, enforceServiceCall, expandTargets, RegistryMirror } from "./enforcement";
+import {
+  enforceCommand,
+  enforceServiceCall,
+  expandTargets,
+  grantsCommand,
+  RegistryMirror,
+} from "./enforcement";
 
 function mirror(): RegistryMirror {
   const m = new RegistryMirror();
@@ -699,5 +705,86 @@ describe("enforceCommand", () => {
         value: "http://evil.example/stream",
       }),
     ).toMatchObject({ allowed: false, refusal: "refused" });
+  });
+});
+
+describe("linking players", () => {
+  const [DEN, KITCHEN, LOFT] = ["media_player.den", "media_player.kitchen", "media_player.loft"];
+  const link = (value: unknown, group: string[] = [DEN], elsewhere?: Record<string, string[]>) =>
+    ({
+      kind: "media_player",
+      command: "members",
+      entityIds: [DEN],
+      value,
+      facts: { groups: { [DEN]: group, ...elsewhere } },
+    }) as const;
+  const only = (...entities: string[]) =>
+    [{ domain: "media_player", access: "control", entities }] as const;
+
+  test("a grant on every player links them", () => {
+    const linked = {
+      allowed: true as const,
+      entityIds: [DEN, KITCHEN],
+      calls: [
+        {
+          domain: "media_player",
+          service: "join",
+          data: { group_members: [KITCHEN] },
+          target: { entity_id: [DEN] },
+        },
+      ],
+    };
+    const every = [{ domain: "media_player", access: "control" }] as const;
+    expect(enforceCommand(every, link([DEN, KITCHEN]))).toEqual(linked);
+    expect(enforceCommand(only(DEN, KITCHEN), link([DEN, KITCHEN]))).toEqual(linked);
+  });
+
+  test("a player the link names needs a grant too", () => {
+    expect(enforceCommand(only(DEN), link([DEN, KITCHEN]))).toMatchObject({
+      allowed: false,
+      refusal: "refused",
+      entityIds: [DEN, KITCHEN],
+    });
+  });
+
+  test("a player the link takes out needs a grant too", () => {
+    expect(
+      enforceCommand(only(DEN, KITCHEN), link([DEN, KITCHEN], [DEN, KITCHEN, LOFT])),
+    ).toMatchObject({ allowed: false, refusal: "refused", entityIds: [DEN, KITCHEN, LOFT] });
+  });
+
+  test("a player the link takes from another needs a grant on that other too", () => {
+    const taking = link([DEN, KITCHEN], [DEN], { [KITCHEN]: [LOFT, KITCHEN] });
+    expect(enforceCommand(only(DEN, KITCHEN), taking)).toMatchObject({
+      allowed: false,
+      refusal: "refused",
+      entityIds: [DEN, KITCHEN, LOFT],
+    });
+    expect(enforceCommand(only(DEN, KITCHEN, LOFT), taking)).toMatchObject({
+      allowed: true,
+      calls: [{ service: "join", target: { entity_id: [DEN] } }],
+    });
+  });
+
+  test("a link names players only", () => {
+    const wide = [
+      { domain: "media_player", access: "control" },
+      { domain: "lock", access: "control" },
+    ] as const;
+    expect(enforceCommand(wide, link([DEN, "lock.front_door"]))).toMatchObject({
+      allowed: false,
+      refusal: "refused",
+    });
+    expect(enforceCommand(wide, link(KITCHEN))).toMatchObject({
+      allowed: false,
+      refusal: "unsupported",
+    });
+  });
+
+  test("whether a widget may link a player at all is a question about that player", () => {
+    const ask = (id: string) =>
+      ({ kind: "media_player", command: "members", entityIds: [id] }) as const;
+    expect(grantsCommand(only(DEN), ask(DEN))).toBe(true);
+    expect(grantsCommand(only(DEN), ask(KITCHEN))).toBe(false);
   });
 });

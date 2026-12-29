@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.2.0](https://github.com/glasshome/sync-layer/compare/v1.1.3...v1.2.0) (2026-12-25)
+
+
+### Features
+
+* **demo:** speakers play tracks with covers and link up, and the demo house loads when a demo starts ([745eb96](https://github.com/glasshome/sync-layer/commit/745eb9645cf907fac4118adbdf839021a27b7f94))
+* players link through the members word ([71ef23f](https://github.com/glasshome/sync-layer/commit/71ef23fa328c819b9865923b0bd475584628bf0d))
+* players link through the members word, and a player's view names what it plays from ([1ce5b93](https://github.com/glasshome/sync-layer/commit/1ce5b93d1bcc879f176e3e0a85c5bef779de38eb))
+
+
+### Bug Fixes
+
+* **deps:** pin widget-contract 1.2.0, which carries the members command ([31774ca](https://github.com/glasshome/sync-layer/commit/31774ca73a4850e6312ea7f6ad865d745bf28883))
+
 ## [1.1.3](https://github.com/glasshome/sync-layer/compare/v1.1.2...v1.1.3) (2026-12-25)
 
 

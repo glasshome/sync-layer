@@ -1,17 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 
 const transpiler = new Bun.Transpiler({ loader: "ts" });
 
-function reachedFiles(entry: string): string[] {
+function reachedFiles(entry: string, onDemand = true): string[] {
   const seen = new Set<string>();
   const pending = [resolve(import.meta.dir, "..", entry)];
   for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
     if (seen.has(file)) continue;
     seen.add(file);
-    for (const { path } of transpiler.scanImports(readFileSync(file, "utf8"))) {
-      if (!path.startsWith(".")) continue;
+    for (const { path, kind } of transpiler.scanImports(readFileSync(file, "utf8"))) {
+      if (!path.startsWith(".") || (kind === "dynamic-import" && !onDemand)) continue;
       const base = resolve(dirname(file), path);
       const hit = [`${base}.ts`, `${base}/index.ts`].find((candidate) => existsSync(candidate));
       if (hit) pending.push(hit);
@@ -25,6 +25,19 @@ test("widget entries reach no demo, worker or wire module", () => {
     expect(
       reachedFiles(entry).filter((file) => /\/demo\/|\/worker\/|core\/wire\.ts$/.test(file)),
     ).toEqual([]);
+});
+
+test("a host that shows no demo loads no demo house", () => {
+  const loaded = reachedFiles("src/demo/index.ts", false);
+  expect(loaded.map((file) => relative(import.meta.dir, file)).sort()).toEqual([
+    "demo/ids.ts",
+    "demo/index.ts",
+  ]);
+});
+
+test("a demo that starts waits for one download", () => {
+  const provider = "src/demo/demo-provider.ts";
+  expect(reachedFiles(provider, false).sort()).toEqual(reachedFiles(provider).sort());
 });
 
 test("demo lives on ./demo only", async () => {

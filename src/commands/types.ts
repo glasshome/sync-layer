@@ -38,8 +38,12 @@ export type EntityCommandRpc = {
   facts?: CommandFacts;
 };
 
-/** Covers whose slats only open and close, and covers whose slats can stop. */
+/** What a command needs to know of the home beside its targets. */
 export type CommandFacts = {
+  /** Covers whose slats only open and close. */
   steppedTilt?: readonly string[];
+  /** Covers whose slats can stop. */
   stopsTilt?: readonly string[];
+  /** Everyone each named player plays with now, itself included and the leader first. */
+  groups?: Readonly<Record<string, readonly string[]>>;
 };

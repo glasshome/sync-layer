@@ -128,6 +128,19 @@ describe("the typed view", () => {
     expect(homeAssistantAdapter.toEntityView(raw("scene.evening", "on", {})).on).toBe(false);
   });
 
+  test("a player names what it plays from: its app, else its source, by a name people know", () => {
+    const fromOf = (a: Record<string, unknown>) =>
+      homeAssistantAdapter.toEntityView(raw("media_player.den", "playing", a)).playsFrom;
+    const known = ["Spotify", "Last.fm", "Disney+"];
+    expect(known.map((app_name) => fromOf({ app_name, source: "TV" }))).toEqual(known);
+    expect(known.map((source) => fromOf({ source }))).toEqual(known);
+    const unnamed = ["com.netflix.ninja", "tv.twitch.android.app", "Default Media Receiver", "", 7];
+    expect(unnamed.map((app_name) => fromOf({ app_name, source: "TV" }))).toEqual(
+      unnamed.map(() => "TV"),
+    );
+    expect(unnamed.map((source) => fromOf({ source }))).toEqual(unnamed.map(() => undefined));
+  });
+
   test("players, cameras, weather, fans and lamps carry the fields R-54 adds", () => {
     const player = homeAssistantAdapter.toEntityView(
       raw("media_player.den", "playing", {
@@ -220,6 +233,18 @@ describe("the typed view", () => {
     flush();
     expect(getEntityView("climate.hall")?.range.setpoint).toEqual({ min: 45, max: 95, step: 1 });
     resetStore();
+  });
+
+  test("a player that can play along with others names who it plays with, itself when alone", () => {
+    const den = (attributes: Record<string, unknown>) =>
+      homeAssistantAdapter.toEntityView(raw("media_player.den", "idle", attributes));
+    const linkable = { supported_features: 524_288 };
+    expect(den(linkable).can.members).toBe(true);
+    expect(den({ supported_features: 4 }).can.members).toBe(false);
+    for (const group_members of [null, [], ["media_player.den"], ["listener_not_in_hass-bar"]]) {
+      expect(den({ ...linkable, group_members }).members).toEqual(["media_player.den"]);
+    }
+    expect(den({ supported_features: 4 })).not.toHaveProperty("members");
   });
 
   test("slats that only open and close move in one step; a range is only for what the entity takes", () => {
