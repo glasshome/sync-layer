@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.0](https://github.com/glasshome/sync-layer/compare/v1.2.0...v1.3.0) (2026-12-30)
+
+
+### Features
+
+* **demo:** ?demo-day=YYYY-MM-DD gives the demo home a day to live ([bb37a5b](https://github.com/glasshome/sync-layer/commit/bb37a5b22608c9adb174ae9d0ae1d238a0dc5e34))
+* **demo:** the demo home can live a named day ([fac12cc](https://github.com/glasshome/sync-layer/commit/fac12cc060e30b1322872e278cccf51c4536f393))
+
 ## [1.2.0](https://github.com/glasshome/sync-layer/compare/v1.1.3...v1.2.0) (2026-12-25)
 
 
