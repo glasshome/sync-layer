@@ -513,9 +513,16 @@ export interface DemoStatisticBucket {
   change: number;
 }
 
+const HOUR_MS = 3_600_000;
+
 /** Bucket length in ms for a statistics period. */
-function bucketMs(period: "hour" | "day"): number {
-  return period === "hour" ? 3_600_000 : 86_400_000;
+export function bucketMs(period: "hour" | "day"): number {
+  return period === "hour" ? HOUR_MS : 24 * HOUR_MS;
+}
+
+/** Where a bucket's counted part ends: a home adds up an hour only once it is over. */
+export function countedUntil(start: number, end: number, nowMs: number): number {
+  return Math.min(end, start + Math.floor((nowMs - start) / HOUR_MS) * HOUR_MS);
 }
 
 /**
@@ -523,13 +530,15 @@ function bucketMs(period: "hour" | "day"): number {
  *
  * `mean`/`min`/`max` come from 5-minute power samples in the bucket; `sum` is
  * the energy in Wh (mean W times bucket hours). `sum` is cumulative across the
- * window, matching HA's monotonically increasing meter semantics.
+ * window, matching HA's monotonically increasing meter semantics. Nothing past
+ * the last hour that ended by `nowMs` is counted.
  */
 export function synthesizeEnergyStatistics(
   entityId: string,
   startMs: number,
   endMs: number,
   period: "hour" | "day",
+  nowMs = Number.POSITIVE_INFINITY,
 ): DemoStatisticBucket[] {
   const span = bucketMs(period);
   const sampleMs = 5 * 60_000;
@@ -538,12 +547,13 @@ export function synthesizeEnergyStatistics(
 
   for (let bStart = startMs; bStart < endMs; bStart += span) {
     const bEnd = bStart + span;
+    const until = countedUntil(bStart, bEnd, nowMs);
     let sum = 0;
     let count = 0;
     let min = Number.POSITIVE_INFINITY;
     let max = Number.NEGATIVE_INFINITY;
 
-    for (let t = bStart; t < bEnd; t += sampleMs) {
+    for (let t = bStart; t < until; t += sampleMs) {
       const value = energyEntityValue(entityId, simulateEnergy(t));
       if (value === undefined) continue;
       sum += value;
@@ -554,7 +564,7 @@ export function synthesizeEnergyStatistics(
 
     if (count === 0) continue;
     const mean = sum / count;
-    const bucketHours = span / 3_600_000;
+    const bucketHours = (until - bStart) / HOUR_MS;
     // SOC is a level, not a meter: its Wh "sum" is meaningless, leave at mean.
     const energyWh = entityId === "sensor.battery_soc" ? 0 : mean * bucketHours;
     cumulativeWh += energyWh;
