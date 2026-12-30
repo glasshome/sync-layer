@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.1](https://github.com/glasshome/sync-layer/compare/v1.3.0...v1.3.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **demo:** statistics stop at the last hour that ended ([7be5fc6](https://github.com/glasshome/sync-layer/commit/7be5fc64d0a675c94c7d525aecbfe7ebf7df9b81))
+* **demo:** statistics stop at the last hour that ended ([cb9119b](https://github.com/glasshome/sync-layer/commit/cb9119b113f90ef8ba6ad3fd0933c277a97ffad3))
+
 ## [1.3.0](https://github.com/glasshome/sync-layer/compare/v1.2.0...v1.3.0) (2026-12-30)
 
 
