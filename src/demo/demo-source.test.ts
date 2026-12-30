@@ -36,6 +36,25 @@ test("a loaded demo answers history, statistics, forecasts and streams; unloadin
   restore();
 });
 
+test("statistics stop at the last hour that ended, as a home's recorder does", async () => {
+  const time = createManualClock(Date.parse("2026-06-21T12:20:00Z"));
+  await loadDemoHouse({ ...PINNED, time });
+  const ask = async (id: string, period: "hour" | "day", endTime?: Date) => {
+    const startTime = new Date("2026-06-21T00:00:00Z");
+    return (await fetchStatisticsDuringPeriod([id], { startTime, endTime, period }))[id] ?? [];
+  };
+  const added = (buckets: { change?: number }[]) =>
+    buckets.reduce((sum, bucket) => sum + (bucket.change ?? 0), 0);
+
+  const hours = await ask("sensor.home_power", "hour");
+  expect(hours).toHaveLength(12);
+  expect(await ask("sensor.home_power", "hour", new Date("2026-06-22T00:00:00Z"))).toEqual(hours);
+  const today = await ask("sensor.home_power", "day");
+  expect(today).toHaveLength(1);
+  expect(added(today)).toBeCloseTo(added(hours), 6);
+  expect(await ask("sensor.temperature_living", "hour")).toHaveLength(12);
+});
+
 async function expectDays(entityId: string): Promise<void> {
   const days = await fetchForecast(entityId, "daily");
   expect(days.length).toBeGreaterThan(0);

@@ -1,7 +1,7 @@
 import type { HassForecast } from "@glasshome/ha-types";
 import type { Condition } from "@glasshome/widget-contract";
 import { trackCalendarEvents } from "../calendar/track";
-import type { DataSource } from "../core/data-source";
+import { type DataSource, dataSource } from "../core/data-source";
 import { state } from "../core/store";
 import type { EntityId } from "../core/types";
 import { decodeForecast } from "../core/wire";
@@ -143,11 +143,13 @@ const statistics: DataSource["statistics"] = async (statisticIds, options) => {
   const { startTime, endTime, period } = options;
   const result: Record<string, StatisticValue[]> = {};
   const statPeriod = period === "hour" || period === "day" ? period : "day";
-  const endMs = (endTime ?? new Date()).getTime();
+  const nowMs = dataSource().clock.now();
+  const startMs = startTime.getTime();
+  const endMs = Math.min(endTime?.getTime() ?? nowMs, nowMs);
   for (const id of statisticIds) {
     result[id] = isEnergyEntity(id)
-      ? synthesizeEnergyStatistics(id, startTime.getTime(), endMs, statPeriod)
-      : numericSensorStatistics(id, startTime.getTime(), endMs, statPeriod);
+      ? synthesizeEnergyStatistics(id, startMs, endMs, statPeriod, nowMs)
+      : numericSensorStatistics(id, startMs, endMs, statPeriod, nowMs);
   }
   return result;
 };

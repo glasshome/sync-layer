@@ -39,7 +39,7 @@ export type HistoryView = {
 type Target = Accessor<string | EntityRef<Kind> | undefined>;
 type Options<W> = W | Accessor<W>;
 
-/** The change list of one entity over a window, tracked while mounted; with `every`, its statistics buckets. */
+/** The change list of one entity over a window, tracked while mounted; with `every`, its statistics buckets, in the unit the entity shows. */
 export function useHistory(
   target: Target,
   options?: Options<HistoryWindow & { every?: undefined }>,
