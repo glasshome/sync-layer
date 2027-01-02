@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.2](https://github.com/glasshome/sync-layer/compare/v1.3.1...v1.3.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* **deps:** pin widget-contract 1.3.0 ([f43dd4a](https://github.com/glasshome/sync-layer/commit/f43dd4a6f8c8a6dc5f6ee3fcdf8d6f821c85b20f))
+* **deps:** pin widget-contract 1.3.0 ([d463940](https://github.com/glasshome/sync-layer/commit/d4639401944577f0a89951eec469cc324a8e7fe3))
+
 ## [1.3.1](https://github.com/glasshome/sync-layer/compare/v1.3.0...v1.3.1) (2026-12-30)
 
 
